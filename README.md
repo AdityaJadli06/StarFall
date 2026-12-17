@@ -1,101 +1,125 @@
 # STARFALL · 1.2
 
-[Play online](https://starfall-orbit-7x2.keenhoneydew128.chatgpt.site/) in a desktop browser with WebGL, a mouse and a keyboard. The Windows shortcut **Play Starfall.cmd** opens the same cloud game. You can bookmark this address. The cloud game runs while your PC is off. Friends can start their own matches at any time. Anyone with the link can create a pilot.
+**Orbital 3D FPS** built with Three.js, WebSockets, client-side projectile prediction, and a `60 Hz` server-authoritative combat engine.
 
-## Play with friends
+## Play Online
 
-1. Open the game in Chrome or Edge. Enter a game name and a unique username. Names can repeat. Usernames are case-insensitive and accept 3–18 letters A–Z, digits and underscores. Use separate browser profiles or devices for each person.
-2. Each friend can play independently using the same game link. To join a team together, use **Invite friends → Copy party invite**. Alternatively, share the six-character code with friends and have them choose **Join party**. A party holds five. Party codes are temporary, so save the main game link for next time.
-3. The party leader chooses the mode, plus the scoring preset for Ranked or Unranked. **Find match** queues the party. The server randomly assigns one of six arenas when a match forms. Open seats fill with bots after six seconds. **Start now** fills open seats immediately.
-4. Choose a pilot and **Lock in**. A team may select each pilot only once. After 35 seconds the game assigns remaining pilots. Select **Click to deploy**.
-5. Press **B** to choose a primary, sidearm and knife during preparation. The first round gives 18 seconds, later rounds give 12. The server locks your choices when play begins. You can still switch between carried items with **1 / 2 / 3** or the wheel. Training always allows equipment changes.
+| Deployment | Link | Best For | Notes |
+| --- | --- | --- | --- |
+| **Primary · Vercel + Cloudflare** | [starfallfps.vercel.app](https://starfallfps.vercel.app/) | Everyday matches & competition play | Always-on (`0` cold sleep), persistent pilot profiles & RP, `~7–11 ms` predicted projectile spawn, isolated Durable Object rooms (`100k` req/day free tier) |
+| **Backup · Render (Node.js)** | [starfall-raux.onrender.com](https://starfall-raux.onrender.com/) | Long marathon sessions | Unlimited daily WebSocket messages; sleeps after `15` min idle (`~30–50s` wake-up) with temporary session profiles |
+| **ChatGPT Hosted Mirror** | [starfall-orbit-7x2.keenhoneydew128.chatgpt.site](https://starfall-orbit-7x2.keenhoneydew128.chatgpt.site/) | Original ChatGPT site URL | Preserved static/D1 deployment |
 
-The hosting service stores pilot profiles, ratings and equipment. Use the same browser profile to reconnect. Click your name and **Save pilot file** to move to another browser. Protect this file like a password. To sign in on a different device choose **Returning pilot? Load pilot file**. Earlier local accounts and ratings remain on the original local server. Cloud pilots are separate.
+> **Tip:** Friends must use the **same link** to join the same party and match. Open **Settings → Graphics → Network diagnostics** to inspect **FPS**, **Ping**, **Spawn**, **Server proc**, and **Hit confirm** live in-game.
 
-## Luna Range
+---
 
-Choose **Training**, lock in and select **Aim drills**. During free practice, press **T** to open the same panel. Choose Rookie, Pilot or Ace and a 30 or 60 second timer.
+## Play with Friends
 
-| Exercise | How to score |
-| --- | --- |
-| Burst grid | Hit the three targets in any order. Each moves on impact. |
-| Reaction | Hit a light before it disappears. A faster response earns more points. |
-| Tracking | Keep the crosshair on the moving light. Score comes from time on target. |
-| Pinpoint | Hit small targets for 160 points. A miss costs 45 points. |
-| Free practice | Train in the same arena as your party, use five moving astronauts, try equipment and complete the jetpack course. |
+1. Open [starfallfps.vercel.app](https://starfallfps.vercel.app/) in Chrome or Edge on a desktop with WebGL, a mouse, and a keyboard.
+2. Enter a **Game name** and a unique **Username** (`3–18` letters `A–Z`, digits, or underscores, case-insensitive). Use separate browser profiles or devices for multiple players on the same PC.
+3. Click **Invite friends → Copy party invite** or share your 6-character party code (**Join party**). A party holds up to `5` pilots.
+4. The party leader selects a mode (and scoring preset for **Ranked** / **Unranked**) and clicks **Find match**. Open slots fill with bots after `6` seconds, or click **Start now** immediately.
+5. Choose an astronaut and **Lock in** (`35s` timer; unique per team). Click **Click to deploy** to lock the mouse.
+6. Press **B** during preparation (`18s` round 1, `12s` later rounds) or anytime in **Training** to pick your primary, sidearm, and knife. Switch carried gear with **1 / 2 / 3** or the mouse wheel.
 
-Timed exercises use an individual lane with unlimited ammunition. Your personal bests for each combination stay in this browser. Press **Esc** to pause a timed exercise. Ordinary multiplayer matches continue while menus are open.
+Click your name in the lobby and choose **Save pilot file** to back up your `.starfall` keyfile. Keep it private — use **Returning pilot? Load pilot file** to restore your pilot on another browser or device using the same host.
 
-## Optional local server
+---
 
-**Play Local.cmd** runs the separate Windows server for solo or LAN play with Node.js 20 or newer. Keep its window open, and use [localhost](http://localhost:3180) or the LAN address it prints. Ctrl+C stops this server. The older **Online invite** option in this local version uses [Pinggy](https://pinggy.io/help/) for a temporary private link lasting up to 60 minutes. It depends on your computer, can expose its IP and uses a third-party relay. For everyday online play, use the bookmarked cloud game instead.
-
-## Modes and scoring
+## Modes & Arenas
 
 | Mode | Rules |
 | --- | --- |
-| Unranked | 5v5. Attackers plant a fictional nuke at the marked site. Defenders protect it or defuse the planted objective. Teams switch sides after 14 rounds. |
-| Ranked | Same objectives. Starts at 1,000 rating points. Wins add 20, losses and early exits subtract 20 down to a minimum of zero. A draw leaves rating unchanged. The matchmaker compares party averages within 250 points. Bots can fill rated games. |
-| Team Deathmatch | Two teams race to 60 eliminations. Highest score after eight minutes also wins. |
-| Deathmatch | Free for all. First to 30 eliminations or the leader at eight minutes wins. A tied top score is a draw. |
-| Training | Luna Range has free practice with five moving targets, hit and accuracy counters, instant loadout changes and replenishing grenades. Four timed exercises are also available. |
+| **Unranked** | 5v5 tactical. Attackers plant a fictional nuke (`2.5s`) and hold a `35s` countdown; defenders protect or defuse (`4s`). Sides swap after `14` rounds. |
+| **Ranked** | Same tactical rules starting at `1,000` RP (`+20` win, `-20` loss/early exit, `0` draw). Matchmaker compares party averages within `250` RP. |
+| **Team Deathmatch** | Two teams race to `60` eliminations or the highest score after `8` minutes. |
+| **Deathmatch** | Free-for-all race to `30` eliminations or the leader at `8` minutes. |
+| **Training** | **Luna Range** free practice with `5` moving targets, live accuracy stats, instant loadout changes, replenishing grenades, and `4` timed aim exercises. |
 
-Ranked, Unranked, TDM, and DM share six arenas. **Permafrost** on Europa is 92 m across, **Sunforge** on Io is 100 m across, and the Andromeda relay **Veil** is 86 m across. **Breakwater** on Triton spans 102 m, **Caldera** on Mars spans 108 m and **Umbra** on Titan spans 96 m. The 72 m **Luna Range** adds a stepped jetpack course.
+### Scoring Presets (Ranked & Unranked)
 
-Two scoring presets resolve the conflict between winning at 14 and reaching 14–14. Click **Win condition** in the lobby to switch.
+Click **Win condition** in the lobby to switch:
+- **First to 15 (default):** Regulation up to `28` rounds. At `14–14`, overtime alternates sides until one team wins `2` consecutive rounds, with a `12s` unanimous draw vote after each split pair.
+- **First to 14:** Ends immediately at `14` wins (no overtime).
 
-- **First to 15** is the default. Regulation lasts up to 28 rounds. At 14–14, teams alternate roles every round until one team wins two consecutive overtime rounds. Each split pair opens a 12-second draw vote. A draw requires every human player to agree. A split vote or timeout keeps the match going. Consecutive wins count across votes.
-- **First to 14** ends immediately on the fourteenth win. Regulation can last up to 27 rounds. A 14–14 tie is impossible under this preset.
+### Arenas
 
-A tactical round lasts 95 seconds. Hold the interaction key inside the marked zone while grounded. Planting takes 2.5 seconds and starts a 35-second countdown. Defusing takes four seconds. Once per round, the heal injection restores up to 50 health. Respawn modes refresh the kit each life.
+- **Permafrost** (Europa, `92 m`) · **Sunforge** (Io, `100 m`) · **Veil** (Andromeda, `86 m`) · **Breakwater** (Triton, `102 m`) · **Caldera** (Mars, `108 m`) · **Umbra** (Titan, `96 m`)
+- **Luna Range** (`72 m`, Training + stepped jetpack course)
 
-## Default controls
+---
 
-| Input | In-game action |
+## Luna Range Drills
+
+Choose **Training**, lock in, and click **Aim drills** (or press **T** during free practice). Pick **Rookie**, **Pilot**, or **Ace** and a `30s` or `60s` timer:
+
+| Exercise | Objective |
 | --- | --- |
-| W A S D, mouse | Walk and look |
-| Left Shift, C | Hold to run or sneak |
-| Space | Jump and hold for jetpack thrust. Release and land to recharge. |
-| Q | Dash, three-second cooldown |
-| Left / right mouse | Fire / aim |
-| 1, 2, 3 or wheel | Primary, sidearm, knife |
-| R | Reload |
-| G, F, H | Grenade, flash, heal |
-| E | Hold to plant or defuse |
-| B | Choose equipment during preparation or training. |
-| T | Aim drills during training |
-| Tab | Hold for scores |
-| Left mouse while spectating | Switch to another living teammate |
-| Esc | Release the mouse and open the match menu. Live games continue. |
+| **Burst grid** | Hit 3 targets in any order; each relocates on impact. |
+| **Reaction** | Hit targets before they vanish; faster hits score higher. |
+| **Tracking** | Keep the crosshair on the moving target to accumulate score. |
+| **Pinpoint** | Precision small targets (`+160` per hit, `-45` per miss). |
+| **Free practice** | Shared arena with 5 moving astronauts, full loadout testing, and jetpack course. |
 
-Open **Settings** to edit controls, aim speed, audio levels, crosshair, field of view, shadows, frame-rate display, reduced flash brightness, and movement bob. Low render quality with shadows off helps on slower computers.
+---
 
-## Pilots and audio
+## Default Controls
 
-Seven fictional pilots draw on spaceflight professions, including two Indian crew members. Arjun and Tara speak Hindi, Rei speaks Japanese, Nova speaks English, Caio speaks Brazilian Portuguese, Luc speaks French, and Vera speaks Russian. Their unique lines appear with English translations. Spoken playback uses available browser voices and can depend on the device or its speech service. Weapon sounds and footsteps mix edited CC0 recordings with synthesized effects. See [audio credits](licenses/sound.md). Menu music is synthesized in the browser.
-
-## Cloud performance and local data
-
-The hosted game is a small-group prototype. A Worker simulates shared matches and stores state in D1. Each client exchanges batches of commands and snapshots over HTTPS. The server stays available independently of any PC, subject to hosting availability and quotas. Latency varies, especially for distant players. No competitive anti-cheat service is included. Turn on **Settings → Graphics → Show FPS & ping** to view performance. The server grants approximately 30 seconds to reconnect before reclaiming a cloud seat.
-
-The optional local host saves profiles, ratings, loadouts, and hashed session keys in `data/accounts.json`. Usernames and ratings belong to this server. To upgrade, stop your old host and copy its `data` folder into the new Starfall folder before launching. Keep the same localhost address and browser profile for the host.
-
-The browser stores a private session key and settings for each address. Click your name in the lobby to save a pilot file before clearing site data or changing addresses. There is no email recovery. Load a pilot file only with the same trusted host. Local network play uses HTTP and WebSockets. The host simulates movement, collisions, score and combat. Real-time 3D models and cinematic menu artwork are separate.
-
-## Source and tests
-
-From this folder, run `node server.mjs` to start without opening a browser. Use `node --test` to run the simulation and multiplayer tests. Set the environment variable `PORT` to change the port or `STARFALL_DATA` to use a different profile folder. Use one server process per profile folder. If restoring dependencies from source, run `npm ci`.
-
-| Files | Purpose |
+| Input | Action |
 | --- | --- |
-| server.mjs, host.mjs, online.mjs, relay.pub | Web host, accounts, matchmaking, invitations and relay host key |
-| match.mjs, combat.mjs, pilots.mjs, navigation.mjs | Rules, game actions, bot decisions and navigation |
-| shared.js | Maps, roster, loadout and movement |
-| cloud/service.mjs, cloud/league.mjs, cloud/drizzle/ | Hosted Worker logic, state transitions and SQL schema |
-| public/cloud.js, public/range.js, public/field.js | Online transport, aim drills, impact effects and atmosphere |
-| public/main.js, ui.js, game.js, audio.js | Screens, settings, controls, HUD and sound |
-| public/world.js, station.js, cosmos.js, ridgeline.js, surfaces.js, models.js | Three.js scenes, material textures, terrain, animated pilots and props |
-| test/ | Server integration and simulation tests |
-| licenses/ | Font and icon licenses and original image prompts |
+| **W A S D**, Mouse | Move and look |
+| **Left Shift**, **C** | Hold to sprint / sneak |
+| **Space** | Jump & hold for jetpack thrust (recharges on landing) |
+| **Q** | Dash (`3s` cooldown) |
+| **Left / Right Mouse** | Fire / Aim down sights |
+| **1**, **2**, **3** / Wheel | Primary / Sidearm / Knife |
+| **R** | Reload |
+| **G**, **F**, **H** | Grenade, Flash, Heal (`+50` HP) |
+| **E** | Hold to plant or defuse |
+| **B** | Loadout menu (preparation or training) |
+| **T** | Aim drills (training) |
+| **Tab** | Scoreboard |
+| **Esc** | Release mouse / Match menu |
 
-The included runtime uses Three.js and ws with the licenses in their respective dependency folders. The game includes Barlow Condensed, Space Grotesk, IBM Plex Mono, and Lucide icons.
+---
+
+## Architecture & Networking
+
+- **Client-side prediction (`public/game.js`, `shared.js`, `public/world.js`, `public/field.js`):** Hitscan tracers, muzzle flash, casings, impact sparks, surface scars, and thrown grenade/flash physics render immediately on the firing frame (`~7–11 ms`), tagged with unique `shotId`s and reconciled against authoritative server events without duplicate visuals.
+- **Server-authoritative simulation (`match.mjs`, `combat.mjs`, `navigation.mjs`, `pilots.mjs`):** `60 Hz` fixed-timestep physics, lag-compensated hit validation, damage, kills, ammo, reload, and bot navigation.
+- **Cloudflare Workers + SQLite Durable Objects (`rooms/worker.mjs`):** Dedicated `Lobby` and per-match `Arena` Durable Objects over WebSockets with region-hint routing, adaptive snapshot rates (`20 Hz` live / `10 Hz` buy / `4 Hz` menus), automatic inactive room shutdown, and daily usage metrics at `/usage`.
+
+---
+
+## Run Locally or Self-Host
+
+Requires **Node.js 20+**.
+
+```bash
+npm ci --omit=dev
+npm start
+```
+
+Or double-click **Play Local.cmd** on Windows to launch `http://localhost:3180` (plus your LAN IP for same-Wi-Fi play and **Online invite** via Pinggy).
+
+- Run tests: `npm test` (`29` unit, simulation, WebSocket, and `100–800 ms` latency tests)
+- Build Vercel static bundle: `node vercel-build.mjs` (outputs to `dist-vercel/`)
+- Full deployment & portability guide: see [DEPLOY.md](DEPLOY.md)
+
+| Path | Purpose |
+| --- | --- |
+| `server.mjs`, `host.mjs`, `online.mjs`, `relay.pub` | Standalone Node.js HTTP/WebSocket host, accounts, LAN & Pinggy invites |
+| `match.mjs`, `combat.mjs`, `pilots.mjs`, `navigation.mjs` | Match rules, server-authoritative combat, bots, visibility graph |
+| `shared.js` | Maps, roster, weapon stats, movement & shared hitscan/grenade prediction |
+| `rooms/` | Cloudflare Worker & SQLite Durable Objects (`Lobby`, `Arena`) |
+| `public/` | Three.js renderer, audio mixer, HUD, range drills, WebSocket client |
+| `cloud/` | Legacy D1 Worker reference & schema |
+| `test/` | Simulation, socket, layout, online, and latency reconciliation tests |
+| `licenses/` | Font, icon, and sound credits |
+
+---
+
+## Credits & Licenses
+
+Runtime uses [Three.js](https://threejs.org/) and [ws](https://github.com/websockets/ws). Typography uses Barlow Condensed, Space Grotesk, and IBM Plex Mono; UI icons use Lucide; audio mixes edited CC0 samples with browser WebAudio synthesis (see `licenses/`).
