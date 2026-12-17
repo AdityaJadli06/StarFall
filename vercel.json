@@ -1,0 +1,17 @@
+{
+  "buildCommand": "node vercel-build.mjs",
+  "outputDirectory": "dist-vercel",
+  "installCommand": "npm ci --omit=dev",
+  "cleanUrls": false,
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }]
+    },
+    {
+      "source": "/(fonts|gear|maps|vendor)/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ]
+}

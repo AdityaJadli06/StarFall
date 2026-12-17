@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070c12">
+<meta name="robots" content="noindex,nofollow">
+<title>STARFALL — Orbital Combat</title>
+<link rel="icon" href="mark.svg">
+<link rel="preload" href="orbit.png" as="image">
+<script>
+if(location.protocol==='file:')location.replace('https://starfall-orbit-7x2.keenhoneydew128.chatgpt.site/')
+</script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="match.css">
+<link rel="stylesheet" href="hud.css">
+</head>
+<body>
+<div id="scene"></div>
+<div id="shell">
+ <header>
+   <div class="brand" aria-label="Starfall"><img src="mark.svg" alt=""><span>STARFALL</span></div>
+   <div id="nav"></div>
+   <div class="row tools">
+    <span class="status"><i></i><span id="status">Connecting</span></span><div class="divider"></div>
+    <button data-do="settings" class="icon" title="Settings" aria-label="Settings"></button>
+    <button data-do="full" class="icon" title="Toggle fullscreen" aria-label="Toggle fullscreen"></button>
+   </div>
+ </header>
+ <main id="page"></main>
+ <footer><button id="music" data-do="music" class="row" aria-label="Toggle menu music"></button><div id="slides" class="row"></div></footer>
+</div>
+<div id="play" hidden>
+ <canvas id="world"></canvas>
+ <div id="hud"></div>
+ <div id="results"></div>
+</div>
+<div id="modal" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script>
+(() => {
+ const online='https://starfall-orbit-7x2.keenhoneydew128.chatgpt.site/'
+ function fallback(title,detail){
+   document.getElementById('status').textContent='Offline'
+   document.getElementById('page').innerHTML='<section style="max-width:450px"><div class="over">Starfall</div><h2>'+title+'</h2><p style="margin:18px 0">'+detail+'</p><a style="text-decoration:none" class="btn" href="'+online+'">Play online</a><br><button class="mini" onclick="location.reload()">Retry</button></section>'
+ }
+ if(location.protocol==='file:'){
+   fallback('Open the online game','The downloaded HTML file needs a server. Play online now, or run Play Starfall.cmd for local games.')
+   return
+ }
+ const waiting=setTimeout(()=>fallback('Game took too long','Check your connection and try again.'),15000)
+ import('./main.js').then(()=>clearTimeout(waiting)).catch(e=>{
+   clearTimeout(waiting)
+   console.error(e)
+   fallback('Game could not start','Reload in Chrome or Edge with JavaScript and site storage enabled.')
+ })
+})()
+</script>
+</body></html>

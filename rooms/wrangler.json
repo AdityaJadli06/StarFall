@@ -1,0 +1,13 @@
+{
+  "name": "starfall-rooms",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {"SITE":"https://starfall-orbit-7x2.keenhoneydew128.chatgpt.site"},
+  "durable_objects": {"bindings":[
+    {"name":"LOBBY","class_name":"Lobby"},
+    {"name":"ROOM","class_name":"Arena"}
+  ]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["Lobby","Arena"]}]
+}

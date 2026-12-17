@@ -1,0 +1,7 @@
+node_modules/
+data/
+*.log
+*.starfall
+.relay-*/
+rooms/.wrangler/
+dist-vercel/
