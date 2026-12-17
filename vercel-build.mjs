@@ -8,7 +8,11 @@ await cp('public', out, { recursive: true, filter: p => !p.endsWith('.png') });
 for (const name of await readdir('public')) {
   if (!/\.(js|css|html)$/.test(name)) continue;
   let src = await readFile(join('public', name), 'utf8');
-  src = src.replaceAll('.png', '.webp').replace('<html lang="en">', '<html lang="en" data-cloud>');
+  src = src
+    .replaceAll('.png', '.webp')
+    .replace('<html lang="en">', '<html lang="en" data-cloud>')
+    .replaceAll("'/shared.js'", "'./shared.js'")
+    .replaceAll("'/vendor/three.module.js'", "'./vendor/three.module.js'");
   await writeFile(join(out, name), src);
 }
 await copyFile('shared.js', join(out, 'shared.js'));

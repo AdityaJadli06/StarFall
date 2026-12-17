@@ -1,4 +1,5 @@
 {
+  "framework": null,
   "buildCommand": "node vercel-build.mjs",
   "outputDirectory": "dist-vercel",
   "installCommand": "npm ci --omit=dev",
