@@ -1,4 +1,4 @@
-import { MAPS, HEROES, WEAPONS, move } from './shared.js';
+import { MAPS, HEROES, WEAPONS, CALLOUTS, move } from './shared.js';
 import { Navigation, distance } from './navigation.mjs';
 import { botInput } from './pilots.mjs';
 import { trigger, throwCharge, flyCharge, reload } from './combat.mjs';
@@ -38,21 +38,29 @@ function spawn(p,pos) {
     jet:100, dash:0, grounded:true, sneak:false, ads:false
   });
   Object.assign(p.server,{
-    input:idle(p), stale:0, delay:0, blind:0, tap:false, held:false, shotIds:[],
+    input:idle(p), stale:0, delay:0, blind:0, tap:false, held:false, shotIds:[], lastCallout:-2000,
     think:Math.random()*.15, engagement:null, focus:0, waypoint:null, stuck:0,
     lastX:p.x, lastZ:p.z, travel:0, hop:0, grenade:0, flash:0
   });
 }
 
 export class Match {
-  constructor(mode,map,teams,broadcast=()=>{},first14=false) {
+  constructor(mode,map,teams,broadcast=()=>{},first14=false,custom=null) {
     this.mode = mode;
     this.map = map;
     this.level = MAPS[map];
     if (!graphs.has(map)) graphs.set(map,new Navigation(this.level));
     this.graph = graphs.get(map);
     this.broadcast = broadcast;
-    this.tactical = mode === 'ranked' || mode === 'unranked';
+    this.custom = mode === 'custom' ? {
+      rules: ['tactical','tdm','dm'].includes(custom?.rules) ? custom.rules : 'tactical',
+      bots: custom?.bots !== false,
+      goal: Number.isInteger(custom?.goal) && custom.goal > 0 ? custom.goal : 0
+    } : null;
+    this.rules = this.custom ? this.custom.rules : (mode === 'ranked' || mode === 'unranked' ? 'tactical' : mode);
+    this.tactical = this.rules === 'tactical';
+    this.tdm = this.rules === 'tdm';
+    this.dm = this.rules === 'dm';
     this.training = mode === 'training';
     this.phase = 'select';
     this.left = 35;
@@ -65,14 +73,14 @@ export class Match {
     this.ballots = new Map();
     this.bomb = null;
     this.grenades = [];
-    this.goal = this.tactical ? (first14 ? 14 : 15) : mode === 'tdm' ? 60 : mode === 'dm' ? 30 : 0;
+    this.goal = this.custom?.goal || (this.tactical ? (first14 ? 14 : 15) : this.tdm ? 60 : this.dm ? 30 : 0);
     this.winner = null;
     this.reason = '';
     this.elapsed = 0;
     this.tickId=0;
     Object.defineProperty(this,'history',{value:[]});
     for (let team=0; team<2; team++) {
-      const count = this.training && !team ? teams[team].length : 5;
+      const count = (this.training && !team) || (this.custom && !this.custom.bots) ? teams[team].length : 5;
       for (let i=0; i<count; i++) {
         const p = seat(teams[team][i],team,i);
         spawn(p,this.level.spawns[team][i]);
@@ -82,15 +90,15 @@ export class Match {
   }
 
   state() {
-    const {phase,mode,map,players,left,score,round,attack,bomb,ot,winner,reason,goal} = this;
+    const {phase,mode,rules,map,players,left,score,round,attack,bomb,ot,winner,reason,goal} = this;
     return {
-      t:'state',phase,mode,map,players,left:Math.max(0,left),score,round,attack,bomb,ot,winner,reason,goal,
+      t:'state',phase,mode,rules,map,players,left:Math.max(0,left),score,round,attack,bomb,ot,winner,reason,goal,
       grenades:this.grenades.map(({x,y,z,type,owner,num})=>({x,y,z,type,owner,num})),
       votes:[...this.ballots.values()].filter(Boolean).length,tick:this.tickId,hz:this.hz??60
     };
   }
   emit(type,data) { this.broadcast({t:'event',type,...data}); }
-  enemy(a,b) { return a.id !== b.id && (a.team !== b.team || this.mode === 'dm'); }
+  enemy(a,b) { return a.id !== b.id && (a.team !== b.team || this.dm); }
 
   replace(id) {
     const p = this.players.find(q=>q.id === id);
@@ -122,6 +130,14 @@ export class Match {
     }
     if (msg.t === 'vote' && this.phase === 'vote' && typeof msg.yes === 'boolean') {
       this.ballots.set(id,msg.yes);
+    }
+    if (msg.t === 'callout' && Number.isInteger(msg.code) && CALLOUTS[msg.code]) {
+      const now = performance.now();
+      if (now - s.lastCallout >= 1200) {
+        s.lastCallout = now;
+        this.emit('callout', {id:p.id, team:p.team, name:p.name, code:msg.code, text:CALLOUTS[msg.code]});
+      }
+      return;
     }
     if (p.hp <= 0 || !['live','buy'].includes(this.phase)) return;
     if (msg.t === 'input') {
@@ -189,13 +205,13 @@ export class Match {
     this.elapsed = 0;
     for (const p of this.players) {
       spawn(p,this.level.spawns[p.team][p.server.index]);
-      if (this.mode === 'dm') this.redeploy(p);
+      if (this.dm) this.redeploy(p);
     }
   }
   redeploy(p) {
     let point = this.level.spawns[p.team][p.server.index];
     if (!this.training) {
-      const options = this.mode === 'dm'
+      const options = this.dm
         ? [...this.level.spawns.flat(),...this.graph.corners]
         : this.level.spawns[p.team];
       const alive = this.players.filter(q=>q.hp>0 && q !== p);
@@ -207,7 +223,7 @@ export class Match {
       }
     }
     spawn(p,point);
-    if (this.mode === 'dm') p.server.input.yaw = p.yaw = Math.atan2(p.x,p.z);
+    if (this.dm) p.server.input.yaw = p.yaw = Math.atan2(p.x,p.z);
   }
   end(winner,reason) {
     this.phase = 'end';
@@ -228,7 +244,7 @@ export class Match {
     }
   }
   finishArcade() {
-    const dm = this.mode === 'dm';
+    const dm = this.dm;
     const board = dm ? this.players.map(p=>p.kills) : this.score;
     const top = Math.max(...board);
     if (top < this.goal && this.left > 0) return;

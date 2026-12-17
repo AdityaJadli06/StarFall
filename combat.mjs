@@ -27,7 +27,7 @@ export function trigger(match,p) {
   if (p.slot !== 2) p.ammo = --s.ammo[p.slot];
   const o = eyes(p);
   const impacts = new Map();
-  let point, hit = null;
+  let point, hit = null, anyCrit = false;
   for (let i=0; i<gun.pellets; i++) {
     const d = spread(gun,p);
     let t = Math.min(gun.range, occlusion(match.level.boxes,o,d), d.y < 0 ? -o.y/d.y : Infinity);
@@ -38,23 +38,27 @@ export function trigger(match,p) {
       if (nearest < t) { t = nearest; crit = head; target = q; }
     }
     if (target) {
-      const amount = crit && p.slot !== 2 ? Math.round(gun.damage*1.65) : gun.damage;
-      impacts.set(target,(impacts.get(target)||0)+amount);
+      const isCrit = crit && p.slot !== 2;
+      const amount = isCrit ? Math.round(gun.damage*1.65) : gun.damage;
+      const prev = impacts.get(target) || {amount:0,crit:false};
+      impacts.set(target,{amount:prev.amount+amount,crit:prev.crit||isCrit});
       hit = target.id;
+      if (isCrit) anyCrit = true;
     }
     if (!point || target) point = step(o,d,t);
   }
   const shotMeta = s.shotIds?.length ? s.shotIds.shift() : null;
   const shotId = shotMeta ? shotMeta.id : null;
   const procMs = shotMeta ? Math.max(0,Math.round(performance.now()-shotMeta.at)) : null;
-  match.emit('shot',{id:p.id,weapon,...point,hit,seq:p.seq,shotId,procMs});
-  for (const [target,amount] of impacts) damage(match,p,target,weapon,amount);
+  match.emit('shot',{id:p.id,weapon,...point,hit,crit:anyCrit,seq:p.seq,shotId,procMs});
+  for (const [target,{amount,crit:headshot}] of impacts) damage(match,p,target,weapon,amount,headshot);
   if (!p.ammo) reload(match,p);
 }
 
-function damage(match,source,target,weapon,amount) {
+function damage(match,source,target,weapon,amount,crit=false) {
   if (target.hp <= 0 || (match.training && !target.bot)) return;
   target.hp = Math.max(0,target.hp-amount);
+  if (source !== target && !target.bot) match.emit('hit',{id:target.id,x:source.x,z:source.z});
   if (target.hp) return;
   target.deaths++;
   target.progress = target.reload = 0;
@@ -62,9 +66,9 @@ function damage(match,source,target,weapon,amount) {
   if (!match.tactical) target.respawn = match.training ? 1.2 : 2.5;
   if (source !== target) {
     source.kills++;
-    if (match.mode === 'tdm') match.score[source.team]++;
+    if (match.tdm) match.score[source.team]++;
   }
-  match.emit('kill',{id:source.id,victim:target.id,weapon});
+  match.emit('kill',{id:source.id,victim:target.id,weapon,crit});
 }
 
 export function throwCharge(match,p,type,num=null) {

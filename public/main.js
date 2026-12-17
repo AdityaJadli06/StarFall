@@ -17,7 +17,8 @@ const linkForParty=()=>sharing?.link?sharing.link+'&party='+lobby.code:''
 function statusLabel(){
  $('#status').textContent=cloud?'Cloud online':guest?'Online guest':sharing?.phase==='ready'?'Hosting online':sharing?'Local host':'Server online'
 }
-let ws,me,lobby,state,game,ping=0,mode='unranked',screen='',panel='',pref='controls',slot=0,binding='',slide=0,choice=0,selectionKey='',first14=false
+let ws,me,lobby,state,game,ping=0,mode='unranked',screen='',panel='',pref='controls',slot=0,binding='',slide=0,choice=0,selectionKey='',first14=false,topPilots=[]
+let customCfg={active:false,rules:'tactical',map:-1,bots:true,goal:15}
 const send=o=>{if(ws?.readyState===1)ws.send(JSON.stringify(o))}
 const active=()=>state&&state.phase!=='select'
 const mine=()=>state.players.find(p=>p.id===me.id)
@@ -41,7 +42,7 @@ function setScreen(s){
  screen=s;document.body.dataset.screen=s
  if(s==='match')page.replaceChildren()
  $('#shell').hidden=s==='match';$('#scene').hidden=s==='match';$('#play').hidden=s!=='match'
- nav.innerHTML=s==='lobby'?`<button class="active" data-do="play">${icon('play')}Play</button><button data-do="pilots">${icon('users')}Pilots</button>`:''
+ nav.innerHTML=s==='lobby'?`<button class="active" data-do="play">${icon('play')}Play</button><button data-do="pilots">${icon('users')}Pilots</button><button data-do="leaderboard">${icon('trophy')}Leaderboard</button>`:''
 }
 function register(){
  setScreen('profile')
@@ -118,10 +119,19 @@ function message(m){
      localStorage.sfToken=m.token;me=m.me
      if(panel==='loadout')showPanel('loadout')
      break
+   case 'leaderboard':
+     topPilots=m.top||[]
+     if(panel==='leaderboard')showPanel('leaderboard')
+     break
    case 'lobby':{
      const prev=lobby,changed=prev?.code!==m.code
      if(state){disposeGame();state=null;choice=0;selectionKey='';close(false)}
      lobby=m
+     if(m.custom){
+       customCfg={...customCfg,...m.custom}
+       if(m.custom.active)mode='custom'
+       else if(mode==='custom'&&!isLead())mode='unranked'
+     }
      if(requestedParty){
        if(m.code!==requestedParty&&m.members.length===1&&!m.queue)send({t:'join',code:requestedParty})
        requestedParty='';sessionStorage.removeItem('sfParty')
@@ -163,21 +173,41 @@ function disposeGame(){
 }
 function renderLobby(){
  const lead=isLead(),{queue,members,code}=lobby
+ const isCustom=mode==='custom'||!!lobby.custom?.active
+ const cap=isCustom?10:5
  setScreen('lobby')
- const who=members.map(p=>`<div class="member" title="${p.name} @${p.user}">${icon(p.id===lobby.leader?'crown':'user')}<span>${p.name}</span></div>`).join('')
+ const who=members.map(p=>`<div class="member ${isCustom?(p.team?'enemy':'ally'):''}" title="${p.name} @${p.user}${isCustom?' · Team '+(p.team?'B':'A'):''}">${icon(p.id===lobby.leader?'crown':'user')}<span>${p.name}</span></div>`).join('')
+ const cfg=lobby.custom?.active?lobby.custom:customCfg
+ const goalsFor=cfg.rules==='tdm'?[20,40,60]:cfg.rules==='dm'?[15,30]:[5,10,15]
+ const mapImg=isCustom&&cfg.map>=0?cfg.map:mode==='training'?3:1
+ const customHtml=isCustom?`<div class="customBox">
+   <label>Ruleset<select data-custom="rules" ${!lead||queue?'disabled':''}>
+     ${[['tactical','Tactical (Bomb)'],['tdm','Team Deathmatch'],['dm','Deathmatch']].map(([k,l])=>`<option value="${k}" ${cfg.rules===k?'selected':''}>${l}</option>`).join('')}
+   </select></label>
+   <label>Arena<select data-custom="map" ${!lead||queue?'disabled':''}>
+     <option value="-1" ${cfg.map<0?'selected':''}>Random arena</option>
+     ${MAPS.map((m,i)=>`<option value="${i}" ${cfg.map===i?'selected':''}>${m.name}</option>`).join('')}
+   </select></label>
+   <label>Score target<select data-custom="goal" ${!lead||queue?'disabled':''}>
+     ${goalsFor.map(g=>`<option value="${g}" ${cfg.goal===g?'selected':''}>First to ${g}</option>`).join('')}
+   </select></label>
+   <label>Bot fill<button type="button" data-do="custombots" class="${cfg.bots?'on':''}" ${!lead||queue?'disabled':''}><span>${cfg.bots?'Fill with bots':'Humans only'}</span>${icon(cfg.bots?'check':'x')}</button></label>
+ </div>`:''
  page.innerHTML=`<section class="lobby">
  <div class="row between"><button class="row identity" data-do="passport" title="Pilot profile and backup">${portrait(7)}<div><h3>${me.name}</h3><small>@${me.user}</small></div>${icon('chevron-right')}</button><span class="rating row">${icon('medal')}${me.rating} RP</span></div>
- <div class="row between party"><span class="label">Party · ${members.length}/5</span>
+ <div class="row between party"><span class="label">Party · ${members.length}/${cap}</span>
  <button class="row invite" data-do="copy" title="Copy party code">${code} ${icon('copy')}</button>
+ ${isCustom?mini('team','Switch team','users',!!queue):''}
  ${cloud?mini('invite','Invite friends','globe'):sharing?`<button class="mini hostlink ${sharing.phase==='ready'?'live':''}" data-do="invite">${icon('globe')} ${sharing.phase==='ready'?'Invite link':'Online invite'}</button>`:guest?mini('passport','Save pilot','user'):''}
  ${members.length>1?mini('leave','Leave party','log-out',!!queue):mini('join','Join party','users',!!queue)}</div>
- <div class="slots">${who}${Array.from({length:5-members.length},()=>`<button class="empty" data-do="invite" title="Invite a player">${icon('plus')}</button>`).join('')}</div>
+ <div class="slots ${isCustom?'custom':''}">${who}${Array.from({length:Math.max(0,cap-members.length)},()=>`<button class="empty" data-do="invite" title="Invite a player">${icon('plus')}</button>`).join('')}</div>
  <div class="row between"><h3>Mode</h3><span class="mono dim">${modes[mode][2]}</span></div>
  <div class="modes">${Object.entries(modes).map(([k,[title,i]])=>`<button data-do="mode/${k}" ${!lead||queue?'disabled':''} class="${mode===k?'selected':''}" title="${title}">${icon(i)}${k==='dm'||k==='tdm'?k:title}</button>`).join('')}</div>
  <small class="desc">${lead?(mode==='tdm'?'Team Deathmatch · ':mode==='dm'?'Deathmatch · ':'')+modes[mode][3].replace(' First to 15 wins, with overtime at 14–14.',''):'Your party leader will choose the mode and start matchmaking.'}</small>
+ ${customHtml}
  ${(mode==='ranked'||mode==='unranked')&&(lead||queue)?`<button class="rules row between" data-do="rules" ${queue?'disabled':''}><span class="mono">Win condition</span><strong>${first14?'First to 14 · No overtime':'First to 15 · Overtime at 14–14'} ${icon('rotate-ccw')}</strong></button>`:''}
- <div class="map rotation" style="--map:url(maps/${mode==='training'?3:1}.jpg)"><div><div class="mono">${mode==='training'?'Practice facility · Luna':'Random arena · '+ROTATION.length+' maps'}</div><h3>${mode==='training'?'Luna Range':'Revealed at lock-in'}</h3></div>${icon(mode==='training'?'target':'globe')}</div>
- ${queue?`<div class="queue row between"><div><h3>Searching · <span id="queueLeft">${Math.ceil(queue.left)}s</span></h3><small>Open slots fill with bots</small></div>${lead?mini('fill','Start now','skip-forward')+mini('cancel','Cancel'):''}</div>`:btn('queue',lead?(mode==='training'?'Start training':'Find match'):'Waiting for leader','arrow-right',!lead)}
+ ${isCustom?'':`<div class="map rotation" style="--map:url(maps/${mapImg}.jpg)"><div><div class="mono">${mode==='training'?'Practice facility · Luna':'Random arena · '+ROTATION.length+' maps'}</div><h3>${mode==='training'?'Luna Range':'Revealed at lock-in'}</h3></div>${icon(mode==='training'?'target':'globe')}</div>`}
+ ${queue?`<div class="queue row between"><div><h3>Searching · <span id="queueLeft">${Math.ceil(queue.left)}s</span></h3><small>Open slots fill with bots</small></div>${lead?mini('fill','Start now','skip-forward')+mini('cancel','Cancel'):''}</div>`:btn('queue',lead?(mode==='training'?'Start training':isCustom?'Start custom match':'Find match'):'Waiting for leader','arrow-right',!lead)}
  </section>`
 }
 function squad(h){
@@ -252,9 +282,13 @@ function showPanel(a){
    dialog('Loadout',arsenal(slot,me.loadout,note))
  }
  if(a==='pilots')dialog('Pilot roster',crewList())
+ if(a==='leaderboard'){
+   const rows=topPilots.length?topPilots.map((u,i)=>`<div class="tr ${u.id===me.id?'self':''}"><span>#${i+1}</span><span>${u.name} <small class="dim">@${u.user}</small></span><b>${u.rating}</b><b>${u.wins||0}</b><b>${u.kills||0}/${u.deaths||0}</b></div>`).join(''):'<p class="dim">Play a match to appear on the leaderboard.</p>'
+   dialog('Top pilots',`<div class="lb"><div class="tr head"><span>#</span><span>Pilot</span><span>RP</span><span>W</span><span>K/D</span></div>${rows}</div>`)
+ }
 
  if(a==='invite')invitation()
- if(a==='passport')dialog('Pilot profile',`<div class="row passrow">${portrait(7)}<div><h3>${me.name}</h3><small>@${me.user} · ${me.rating} RP</small></div></div>
+ if(a==='passport')dialog('Pilot profile',`<div class="row passrow">${portrait(7)}<div><h3>${me.name}</h3><small>@${me.user} · ${me.rating} RP · ${me.wins||0} W · ${me.kills||0} K / ${me.deaths||0} D</small></div></div>
  <p>Save your pilot file to keep access on a new device. Select <strong>Load pilot file</strong> to recover your username, rating and loadout on this server.</p>
  <small>Keep the file private. It grants access to your pilot. Only load it through an invitation from the same trusted host.</small>${btn('backup','Save pilot file','user')}`,true)
  if(a==='endhost')dialog('Stop hosting?',`<p>This closes the internet link and disconnects online guests. Local play stays available.</p>${mini('invite','Keep hosting')}${btn('stop','Stop hosting','x')}`,true)
@@ -290,6 +324,13 @@ document.addEventListener('input',e=>{
  prefSave()
 })
 document.addEventListener('change',async e=>{
+ if(e.target.dataset.custom){
+   const k=e.target.dataset.custom,val=e.target.value
+   customCfg={...customCfg,[k]:k==='rules'?val:Number(val),active:true}
+   if(k==='rules')customCfg.goal=val==='tdm'?60:val==='dm'?30:15
+   send({t:'custom',...customCfg})
+   return
+ }
  if(e.target.id!=='passfile')return
  const f=e.target.files[0]
  if(!f)return
@@ -351,6 +392,7 @@ document.addEventListener('click',async e=>{
  }
  if(a==='close')close()
  if(['settings','loadout','pilots','drills','join','invite','pause','quit','reset','passport','endhost'].includes(a))showPanel(a)
+ if(a==='leaderboard'){send({t:'leaderboard'});showPanel('leaderboard')}
  if(a==='import')$('#passfile').click()
  if(a==='backup'){
    const url=URL.createObjectURL(new Blob([JSON.stringify({pilot:localStorage.sfToken})],{type:'application/octet-stream'}))
@@ -373,10 +415,16 @@ document.addEventListener('click',async e=>{
    try{await navigator.clipboard.writeText(lobby.code);toast('Party code copied')}
    catch{window.prompt('Copy your party code',lobby.code)}
  }
- if(a==='mode'){mode=v;renderLobby()}
-
+ if(a==='mode'){
+   mode=v
+   if(v==='custom'){customCfg={...customCfg,active:true};send({t:'custom',...customCfg})}
+   else if(lobby.custom?.active){customCfg={...customCfg,active:false};send({t:'custom',...customCfg})}
+   renderLobby()
+ }
+ if(a==='team')send({t:'team'})
+ if(a==='custombots'){customCfg={...customCfg,bots:!customCfg.bots,active:true};send({t:'custom',...customCfg})}
  if(a==='rules'){first14=!first14;renderLobby()}
- if(a==='queue')send({t:'queue',mode,first14})
+ if(a==='queue')send({t:'queue',mode,first14,custom:mode==='custom'?customCfg:undefined})
  if(['cancel','fill','leave'].includes(a)){if(a==='leave')close(false);send({t:a})}
  if(a==='hero'){
    choice=+v

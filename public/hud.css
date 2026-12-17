@@ -106,6 +106,12 @@ kbd{font:500 11px/1.1 Mono;min-width:18px;text-align:center;display:inline-block
 #damage{background:radial-gradient(ellipse,transparent 30%,#ff371ad4)}
 #pulse{background:radial-gradient(ellipse,transparent 40%,#44ffaca6)}
 #hitmark{top:50%;width:36px;height:36px;transform:translate(-50%,-50%) rotate(45deg);background:linear-gradient(white,white) 50% 50%/100% 2px no-repeat,linear-gradient(white,white) 50% 50%/2px 100% no-repeat;mask-image:radial-gradient(circle,transparent 9px,#fff 10px)}
+#hitmark.crit{width:44px;height:44px;background:linear-gradient(#ffdf59,#ffdf59) 50% 50%/100% 3px no-repeat,linear-gradient(#ffdf59,#ffdf59) 50% 50%/3px 100% no-repeat}
+#dmgDir{inset:50% auto auto 50%;width:210px;height:210px;margin:-105px 0 0 -105px;border-radius:50%;border:6px solid transparent;border-top-color:#ff4526;filter:drop-shadow(0 0 8px #ff3014);opacity:0;pointer-events:none}
+#comms{left:50%;bottom:calc(4% + 160px);transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#comms:empty{display:none}
+#comms span{background:var(--ink);border:1px solid var(--line);padding:6px 11px;font:500 12px Mono;white-space:nowrap}
+#feed .hs{color:#ffdf59;margin-right:4px}
 @media(max-width:990px){#health .portrait,.slotsHUD kbd{display:none}#equipment,#health,#utility{padding:8px}#utility{gap:9px}#matchbar .portrait{width:17px}.ammo img{width:100px}.slotsHUD{font-size:12px}#controls{bottom:calc(4% + 74px)}}
 @media(max-height:650px){.board{padding:12px}.tr{padding:3px 8px}.center{padding:10px}}
 

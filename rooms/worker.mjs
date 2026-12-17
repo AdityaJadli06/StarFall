@@ -1,7 +1,16 @@
 import {DurableObject} from 'cloudflare:workers'
 import {Match} from '../match.mjs'
-import {WEAPONS,canEquip,chooseMap} from '../shared.js'
+import {WEAPONS,MAPS,canEquip,chooseMap} from '../shared.js'
 import {encode} from '../public/wire.js'
+
+const customDefaults=()=>({active:false,rules:'tactical',map:-1,bots:true,goal:15})
+const sanitizeCustom=(c={})=>({
+ active:!!c.active,
+ rules:['tactical','tdm','dm'].includes(c.rules)?c.rules:'tactical',
+ map:Number.isInteger(c.map)&&MAPS[c.map]?c.map:-1,
+ bots:c.bots!==false,
+ goal:Number.isInteger(c.goal)&&c.goal>=1&&c.goal<=100?c.goal:(c.rules==='tdm'?60:c.rules==='dm'?30:15)
+})
 
 const uuid=()=>crypto.randomUUID()
 const hex=bytes=>Array.from(bytes,c=>c.toString(16).padStart(2,'0')).join('')
@@ -120,7 +129,9 @@ export class Lobby extends DurableObject{
  profile(p){send(p.ws,{t:'profile',me:p.me},()=>this.bump('wsOut'))}
  display(g){
    if(g.room||!g.members.length)return
-   const state={t:'lobby',code:g.code,leader:g.members[0].me.id,members:g.members.map(p=>p.me),
+   const state={t:'lobby',code:g.code,leader:g.members[0].me.id,
+     members:g.members.map(p=>({...p.me,team:p.team||0})),
+     custom:g.custom,
      queue:g.queue&&{...g.queue,left:Math.max(0,(g.queue.until-Date.now())/1000)}}
    for(const p of g.members)send(p.ws,state,()=>this.bump('wsOut'))
  }
@@ -128,15 +139,18 @@ export class Lobby extends DurableObject{
    if(!g){
      let code
      do{code=Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')}while(this.groups.has(code))
-     g={code,members:[],queue:null}
+     g={code,members:[],queue:null,custom:customDefaults()}
      this.groups.set(code,g)
    }
-   p.group=g;g.members.push(p);this.display(g)
+   p.group=g
+   const c0=g.members.filter(m=>!m.team).length,c1=g.members.length-c0
+   p.team=g.custom?.active&&c1<c0?1:0
+   g.members.push(p);this.display(g)
  }
  save(p){
-   const {id,rating,loadout}=p.me
+   const {id,rating,loadout,wins=0,kills=0,deaths=0}=p.me
    this.bump('sqlWrites')
-   this.ctx.waitUntil(this.ctx.storage.put('pilot:'+id,{rating,loadout}))
+   this.ctx.waitUntil(this.ctx.storage.put('pilot:'+id,{rating,loadout,wins,kills,deaths}))
    this.profile(p)
  }
  leave(p){
@@ -170,13 +184,35 @@ export class Lobby extends DurableObject{
    const p=this.users.get(id)
    if(p?.group.room?.id===rid){p.me.loadout=loadout;this.save(p)}
  }
- result(rid,winner){
+ async result(rid,winner,stats=[]){
    const r=this.rooms.get(rid)
    if(!r||r.settled)return
    r.settled=true
-   if(r.mode==='ranked'&&winner!==null)for(const p of r.players){
-     p.me.rating=Math.max(0,p.me.rating+(p.team===winner?20:-20))
+   if(r.mode==='training'||r.mode==='custom')return
+   const byId=new Map(stats.map(s=>[s.id,s]))
+   const updated=[]
+   for(const p of r.players){
+     const st=byId.get(p.me.id)
+     if(st){
+       p.me.kills=(p.me.kills||0)+st.kills
+       p.me.deaths=(p.me.deaths||0)+st.deaths
+       const won=r.mode==='dm'?winner===p.me.id:winner===st.team
+       if(won)p.me.wins=(p.me.wins||0)+1
+     }
+     if(r.mode==='ranked'&&winner!==null){
+       p.me.rating=Math.max(0,p.me.rating+(p.team===winner?20:-20))
+     }
      this.save(p)
+     updated.push({id:p.me.id,name:p.me.name,user:p.me.user,rating:p.me.rating,wins:p.me.wins||0,kills:p.me.kills||0,deaths:p.me.deaths||0})
+   }
+   if(updated.length){
+     this.bump('sqlReads')
+     const cur=(await this.ctx.storage.get('leaderboard'))||[]
+     const merged=new Map(cur.map(x=>[x.id,x]))
+     for(const u of updated)merged.set(u.id,u)
+     const top=[...merged.values()].sort((a,b)=>b.rating-a.rating||b.wins-a.wins||b.kills-a.kills).slice(0,20)
+     this.bump('sqlWrites')
+     await this.ctx.storage.put('leaderboard',top)
    }
  }
  finish(rid){
@@ -187,11 +223,14 @@ export class Lobby extends DurableObject{
    for(const g of r.parties)if(g.room===r){g.room=null;this.display(g)}
  }
  async launch(first){
-   const {mode,first14}=first.queue
-   const options=mode==='training'?[]:[...this.groups.values()].filter(g=>g!==first&&g.queue?.mode===mode&&g.queue.first14===first14&&
+   const {mode,first14,custom}=first.queue
+   const options=(mode==='training'||mode==='custom')?[]:[...this.groups.values()].filter(g=>g!==first&&g.queue?.mode===mode&&g.queue.first14===first14&&
      (mode!=='ranked'||Math.abs(rating(g)-rating(first))<=250))
    options.sort((a,b)=>b.members.length-a.members.length||a.queue.until-b.queue.until)
-   const teams=[[...first.members],[]],parties=[first]
+   const teams=mode==='custom'
+     ?[first.members.filter(m=>!m.team),first.members.filter(m=>m.team===1)]
+     :[[...first.members],[]]
+   const parties=[first]
    for(const g of options){
      const team=teams[teams[0].length<teams[1].length?0:1]
      if(team.length+g.members.length<=5){team.push(...g.members);parties.push(g)}
@@ -204,7 +243,8 @@ export class Lobby extends DurableObject{
    for(const g of parties){g.queue=null;g.room=r}
    try{
      const rosters=teams.map((a,i)=>a.map(p=>{p.team=i;return p.me}))
-     await room(this.env,id,hint).start(id,mode,chooseMap(mode),rosters,first14)
+     const map=mode==='custom'&&custom?.map>=0?custom.map:chooseMap(mode==='custom'?(custom.rules==='tactical'?'unranked':custom.rules):mode)
+     await room(this.env,id,hint).start(id,mode,map,rosters,first14,custom)
      r.ready=true
      for(const p of r.players)this.redirect(p)
    }catch{
@@ -229,7 +269,7 @@ export class Lobby extends DurableObject{
      if(await this.ctx.storage.get(userKey))return pilotErr('Username taken. Choose another one or load your pilot file.','taken')
      token=hex(crypto.getRandomValues(new Uint8Array(32)))
      const digest=await hash(token)
-     me={id:uuid(),name,user,rating:1000,loadout:[0,6,8]}
+     me={id:uuid(),name,user,rating:1000,loadout:[0,6,8],wins:0,kills:0,deaths:0}
      this.bump('sqlWrites',2)
      await this.ctx.storage.put({[userKey]:me.id,['token:'+digest]:me})
      this.flushDaily()
@@ -277,26 +317,62 @@ export class Lobby extends DurableObject{
    else if(p.group.room)this.redirect(p)
    else this.display(p.group)
  }
- handle(ws,m,hint){
+ async handle(ws,m,hint){
    const p=ws.p
    if(!p){if(m.t==='claim')return this.login(ws,m,hint);return}
    if(p.ws!==ws)return
    const g=p.group
+   if(m.t==='leaderboard'){
+     this.bump('sqlReads')
+     const top=(await this.ctx.storage.get('leaderboard'))||[]
+     send(ws,{t:'leaderboard',top},()=>this.bump('wsOut'))
+     return
+   }
    if(m.t==='leave'){this.leave(p);this.attach(p);return}
    if(g.room)return
    if(m.t==='join'){
      const h=this.groups.get(String(m.code).trim().toUpperCase())
      if(!h)return error(ws,'Party closed. Ask for the current party code.')
      if(h===g)return
-     if(h.members.length>=5)return error(ws,'That party already has five players.')
+     const limit=h.custom?.active?10:5
+     if(h.members.length>=limit)return error(ws,limit===10?'That custom lobby already has ten players.':'That party already has five players.')
      if(h.room||h.queue||g.queue)return error(ws,'Party already playing or searching.')
      this.leave(p);this.attach(p,h);return
+   }
+   if(m.t==='team'){
+     if(!g.custom?.active||g.queue)return
+     const target=p.team?0:1
+     if(g.members.filter(u=>u.team===target).length>=5)return error(ws,'That team already has five players.')
+     p.team=target;this.display(g);return
+   }
+   if(m.t==='custom'){
+     if(g.members[0]!==p)return error(ws,'Only the party leader can configure custom matches.')
+     if(g.queue)return
+     g.custom=sanitizeCustom(m)
+     if(!g.custom.active&&g.members.length>5){
+       g.custom.active=true
+       return error(ws,'Custom mode stays active while more than 5 players are in the party.')
+     }
+     if(g.custom.active){
+       if(g.members.filter(u=>!u.team).length>5)g.members.slice(5).forEach(u=>{u.team=1})
+     }else g.members.forEach(u=>{u.team=0})
+     this.display(g);return
    }
    if(!['queue','fill','cancel'].includes(m.t))return
    if(g.members[0]!==p)return error(ws,'Only the party leader can start matchmaking.')
    if(m.t==='queue'&&!g.queue){
-     if(!['ranked','unranked','training','dm','tdm'].includes(m.mode))return error(ws,'Unknown mode.')
+     if(!['ranked','unranked','training','dm','tdm','custom'].includes(m.mode))return error(ws,'Unknown mode.')
      if(g.members.some(u=>!u.ws))return error(ws,'Waiting for a player to reconnect.')
+     if(m.mode==='custom'){
+       const custom=sanitizeCustom({...g.custom,...(m.custom||{}),active:true})
+       g.custom=custom
+       const t0=g.members.filter(u=>!u.team).length,t1=g.members.length-t0
+       if(!custom.bots&&custom.rules!=='dm'&&(!t0||!t1))return error(ws,'Place at least one pilot on each team or enable bots.')
+       if(!custom.bots&&custom.rules==='dm'&&g.members.length<2)return error(ws,'Add another pilot or enable bots for Deathmatch.')
+       g.queue={mode:'custom',first14:false,custom,until:Date.now()}
+       return this.launch(g)
+     }
+     if(g.members.length>5)return error(ws,'Standard modes allow up to five players in a party.')
      const q=g.queue={mode:m.mode,first14:['ranked','unranked'].includes(m.mode)&&m.first14===true,until:Date.now()+6000}
      const wait=()=>{
        if(g.queue!==q)return
@@ -314,11 +390,11 @@ export class Arena extends DurableObject{
  sockets=new Map()
  rxCount=0
  txCount=0
- start(id,mode,map,teams,first14){
+ start(id,mode,map,teams,first14,custom=null){
    if(this.game)throw Error('Already running')
    this.id=id
    this.accounts=new Map(teams.flat().map(p=>[p.id,p]))
-   this.game=new Match(mode,map,teams,e=>this.broadcast(JSON.stringify(e)),first14)
+   this.game=new Match(mode,map,teams,e=>this.broadcast(JSON.stringify(e)),first14,custom)
    this.last=this.measure=this.created=this.lastInput=Date.now()
    this.clock=this.frames=this.count=0
    this.timer=setInterval(()=>this.step(),16)
@@ -378,7 +454,8 @@ export class Arena extends DurableObject{
    if(g.phase==='end'){
      if(!this.settled){
        this.settled=true
-       this.ctx.waitUntil(lobby(this.env).result(this.id,g.winner))
+       const stats=g.players.filter(p=>!p.bot).map(({id,team,kills,deaths})=>({id,team,kills,deaths}))
+       this.ctx.waitUntil(lobby(this.env).result(this.id,g.winner,stats))
      }
      if(!g.left||!this.sockets.size){this.stop();return}
    }

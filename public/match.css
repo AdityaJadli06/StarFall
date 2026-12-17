@@ -28,6 +28,24 @@ body[data-screen=lobby] main{padding:8px 0}
 .invite{font:500 13px Mono;letter-spacing:.08em;gap:8px;color:var(--gold);margin-right:auto}
 .invite svg,.rules svg{height:15px;width:15px}
 .slots,.modes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 clamp(14px,2.8vh,34px)}
+.modes{grid-template-columns:repeat(6,minmax(0,1fr))}
+.slots.custom{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:10px}
+.slots .member.ally{border-color:#44ebfc88;background:#133245cc}
+.slots .member.enemy{border-color:#ff724888;background:#3d221acc}
+.customBox{background:#0f1926d9;border:1px solid var(--line);padding:12px 14px;margin:10px 0 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.customBox label{font-size:10px;color:var(--fade);display:grid;gap:5px}
+.customBox select,.customBox button{width:100%;min-height:34px;background:#162230;border:1px solid var(--line);padding:4px 8px;font-size:13px;text-align:left}
+.customBox button{display:flex;align-items:center;justify-content:space-between;font-weight:700}
+.customBox button.on{border-color:var(--mint);color:var(--mint)}
+.wstats{margin-top:10px;display:grid;gap:4px}
+.wstat{display:grid;grid-template-columns:36px 1fr 40px;align-items:center;gap:7px;font:500 10px Mono;color:var(--fade)}
+.wstat i{display:block;height:4px;background:#ffffff1c;overflow:hidden}
+.wstat b{display:block;height:100%;background:linear-gradient(90deg,var(--hot),#ffb35c)}
+.wstat small{text-align:right;font-size:10px;color:#dce6f2}
+.lb{width:min(760px,100%);background:#0c1521e0;border:1px solid var(--line);padding:20px 24px}
+.lb .tr{grid-template-columns:10% 38% 16% 12% 24%}
+.lb .head{color:var(--fade);font:500 11px Mono;text-transform:uppercase}
+@media(max-width:720px){.modes{grid-template-columns:repeat(3,minmax(0,1fr))}.customBox{grid-template-columns:1fr}}
 .slots>*{height:clamp(44px,6.8vh,72px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#101c2aa8;border:1px dashed #77889c77;color:var(--fade);font-size:12px}
 .slots .member{border:1px solid #a6bfd75c;background:#26354ac9;color:white}
 .member span{max-width:90%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}

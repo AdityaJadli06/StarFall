@@ -122,7 +122,13 @@ export function effect(e,own,dist=0,pan=0){
  else if(e.type==='plant'||e.type==='defuse')chime(e.type==='defuse')
 }
 let boot=1
-export const confirmHit=()=>tone(1150,1850,.12,.11,'sine','effects',.018)
+export const confirmHit=(crit=false)=>{
+ if(crit){
+   tone(1680,2550,.11,.15,'sine','effects',0)
+   tone(2200,3100,.13,.11,'triangle','effects',.02)
+ }else tone(1150,1850,.12,.11,'sine','effects',.018)
+}
+export const calloutPing=()=>tone(780,1060,.08,.07,'triangle','ui')
 export const foot=()=>{
  boot=-boot
  if(playTake(boot>0?8:9,.23,.15*boot))return

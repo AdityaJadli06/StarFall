@@ -111,6 +111,7 @@ export const MAPS=[
  [-31,-10,10,31,43],[[-32,9],[-6,17],[17,19],[9,6],[32,21]])
 ]
 export const ROTATION=MAPS.map((_,i)=>i).filter(i=>i!==3)
+export const CALLOUTS=['Need backup','Attacking','Defending','On objective','Nice shot']
 export const chooseMap=(mode,random=Math.random)=>mode==='training'?3:ROTATION[Math.floor(random()*ROTATION.length)]
 export const canEquip=s=>s?.phase==='buy'||s?.mode==='training'&&s.phase==='live'
 export const eye=p=>p.sneak?1.15:1.62

@@ -1,4 +1,4 @@
-import {MAPS,HEROES,WEAPONS,move,predictPosition,canEquip,predictShot,stepGrenade,dir,eye} from '/shared.js'
+import {MAPS,HEROES,WEAPONS,CALLOUTS,move,predictPosition,canEquip,predictShot,stepGrenade,dir,eye} from '/shared.js'
 import {$,config,keyName,icon,btn,mini,portrait,reticle,modes,toast} from './ui.js'
 import * as sound from './audio.js'
 import {Drill} from './range.js'
@@ -12,11 +12,12 @@ const mark=(id,html)=>{const el=document.getElementById(id);if(el._html!==html){
 const goals=(s,p)=>s.bomb?(s.attack===p.team?'Protect the nuke':'Defuse the nuke'):(s.attack===p.team?'Plant the nuke':'Defend your base')
 const killName=(s,id)=>s.players.find(p=>p.id===id)?.name||'Pilot'
 function board(s,me){
- let rows=s.players.slice().sort((a,b)=>(s.mode==='dm'?0:(a.team!==me.team)-(b.team!==me.team))||b.kills-a.kills||a.deaths-b.deaths)
+ const dm=s.mode==='dm'||s.rules==='dm'
+ let rows=s.players.slice().sort((a,b)=>(dm?0:(a.team!==me.team)-(b.team!==me.team))||b.kills-a.kills||a.deaths-b.deaths)
  return `<div class="board">
  <div class="row between"><h3>${modes[s.mode][0]}</h3><span class="mono">${MAPS[s.map].name} · ${s.mode==='training'?'Practice':s.ot?'Overtime '+s.ot:'First to '+s.goal}</span></div>
  <div class="tr mono dim"><span>Pilot</span><span>Suit</span><span>K</span><span>D</span></div>
- ${rows.map(p=>`<div class="tr ${p.id===me.id?'self':''} ${p.team!==me.team||s.mode==='dm'&&p.id!==me.id?'enemy':'ally'}">
+ ${rows.map(p=>`<div class="tr ${p.id===me.id?'self':''} ${p.team!==me.team||dm&&p.id!==me.id?'enemy':'ally'}">
  <span>${p.name} ${p.bot?'<small>BOT</small>':''}${p.hp?'':icon('skull')}</span><span>${HEROES[p.hero].name}</span><b>${p.kills}</b><b>${p.deaths}</b></div>`).join('')}</div>`
 }
 export class Game{
@@ -35,16 +36,18 @@ export class Game{
    this.shotSeq=0
    this.nextShot=0
    this.lastTransmit=0
+   this.bloom=0
+   this.commsUntil=0
    this.metrics={ping:0,spawn:[],server:[],hitConfirm:[],shotsPredicted:0,shotsReconciled:0,duplicatesAvoided:0}
    window.__starfallMetrics=this.metrics
    const on=(el,t,fn)=>el.addEventListener(t,fn,{signal:this.events.signal})
-   $('#hud').innerHTML=`<div id="scope" hidden></div><div id="damage"></div><div id="pulse"></div>
+   $('#hud').innerHTML=`<div id="scope" hidden></div><div id="damage"></div><div id="dmgDir"></div><div id="pulse"></div>
     <div id="aim"></div><div id="hitmark"></div>
     <div id="matchbar"></div><div id="brief"></div>
     <div class="radar"><canvas width="260" height="260" id="miniMap"></canvas><div id="where"></div></div>
     <div id="fps" class="mono"></div><div id="feed"></div><div id="killtext"></div>
     <div id="interact"></div><div id="health"></div><div id="utility"></div><div id="equipment"></div><div id="tab"></div><div id="flash"></div>
-    <div id="controls"></div><div id="subtitle"></div><div id="scoreDrill"></div><div id="readyDrill"></div>`
+    <div id="comms"></div><div id="controls"></div><div id="subtitle"></div><div id="scoreDrill"></div><div id="readyDrill"></div>`
    $('#results').innerHTML='<div class="loading over">Loading arena</div>'
    this.refresh()
    on(document,'pointerlockchange',()=>{
@@ -116,7 +119,7 @@ export class Game{
  resetKeys(){this.keys={};this.transmit()}
  spectating(){
    const s=this.state
-   if(this.me.hp||!['ranked','unranked'].includes(s.mode)||s.phase!=='live')return null
+   if(this.me.hp||!(s.rules==='tactical'||['ranked','unranked'].includes(s.mode))||s.phase!=='live')return null
    const allies=s.players.filter(p=>p.hp&&p.team===this.me.team)
    return allies.find(p=>p.id===this.watching)||allies[0]
  }
@@ -195,6 +198,7 @@ export class Game{
    if(p.slot!==2&&pendingAmmo>=p.ammo)return
    if(p.slot!==2&&!p.ammo)return
    this.nextShot=now+gun.delay*1000
+   this.bloom=Math.min(.58,this.bloom+Math.max(.08,(gun.spread||.01)*12))
    const shotId=++this.shotSeq
    const hit=predictShot(p,weapon,MAPS[this.state.map],this.timelinePlayers||this.state.players,this.state.mode)
    this.localShots.push({shotId,at:now,inputAt,weapon,slot:p.slot,seq:this.seq+(held?0:1),x:hit.x,y:hit.y,z:hit.z,hitTarget:hit.hitTarget})
@@ -213,12 +217,23 @@ export class Game{
      if(on)this.panel('pause')
      return
    }
+   if(on&&!e.repeat&&this.commsUntil>performance.now()&&/^Digit[1-5]$/.test(code)){
+     e.preventDefault()
+     this.commsUntil=0;mark('comms','')
+     this.send({t:'callout',code:Number(code.slice(5))-1})
+     return
+   }
    const a=Object.keys(config.keys).find(k=>config.keys[k]===code)
    if(!a)return
    e.preventDefault()
    if(e.repeat)return
    this.inputTime??=e.timeStamp||performance.now()
    if(on&&a==='drills'&&this.state.mode==='training'){this.panel('drills');return}
+   if(on&&a==='callout'&&!this.drill){
+     this.commsUntil=this.commsUntil>performance.now()?0:performance.now()+3600
+     mark('comms',this.commsUntil?CALLOUTS.map((t,i)=>`<span><kbd>${i+1}</kbd> ${t}</span>`).join(''):'')
+     return
+   }
    if(this.drill&&!['ads','fire','loadout','primary','secondary','drills'].includes(a))return
    this.keys[a]=on
    if(this.drill&&a==='fire'){
@@ -338,7 +353,7 @@ export class Game{
      this.metrics.duplicatesAvoided++
      pushStat(this.metrics.hitConfirm,Math.max(0,now-pred.at))
      if(e.hit){
-       sound.confirmHit()
+       sound.confirmHit(!!e.crit)
        this.world?.event({...e,impactOnly:true,noTracer:true})
      }
    }else{
@@ -351,16 +366,36 @@ export class Game{
      $('#flash').style.background=config.flashDim?'#8191a4':'white'
      this.animate('flash',e.duration)
    }
+   if(own&&e.type==='hit'&&Number.isFinite(e.x)&&Number.isFinite(e.z)){
+     const fx=-Math.sin(me.yaw),fz=-Math.cos(me.yaw),rx=Math.cos(me.yaw),rz=-Math.sin(me.yaw)
+     const tx=e.x-me.x,tz=e.z-me.z
+     const deg=Math.atan2(tx*rx+tz*rz,tx*fx+tz*fz)*180/Math.PI
+     const el=$('#dmgDir')
+     if(el){el.style.transform=`rotate(${deg.toFixed(1)}deg)`;this.animate('dmgDir',.62)}
+   }
    if(e.type==='shot'&&own){
      this.shots++
-     if(e.hit){this.hits++;this.animate('hitmark',.21)}
+     if(e.hit){
+       this.hits++
+       $('#hitmark')?.classList.toggle('crit',!!e.crit)
+       this.animate('hitmark',e.crit?.28:.21)
+     }
+   }
+   if(e.type==='callout'){
+     const dm=this.state.mode==='dm'||this.state.rules==='dm'
+     if(dm||e.team===me.team){
+       if(!own)sound.calloutPing()
+       this.feed.unshift({until:now+4000,html:`<div class="${own?'mine':''}"><strong>${e.name}</strong> <span>RADIO</span> ${e.text}</div>`})
+       this.feed=this.feed.slice(0,4)
+       this.dirty=true
+     }
    }
    if(e.type==='kill'){
-     this.feed.unshift({until:performance.now()+4300,html:`<div class="${own?'mine':''}"><strong>${killName(this.state,e.id)}</strong> <span>${WEAPONS[e.weapon]?.name||'Grenade'}</span> ${killName(this.state,e.victim)}</div>`})
+     this.feed.unshift({until:now+4300,html:`<div class="${own?'mine':''}"><strong>${killName(this.state,e.id)}</strong> <span>${e.crit?'<b class="hs">HS</b> ':''}${WEAPONS[e.weapon]?.name||'Grenade'}</span> ${killName(this.state,e.victim)}</div>`})
      this.feed=this.feed.slice(0,4)
      if(own&&e.victim!==this.id){
-       this.killTimer=performance.now()+1450
-       mark('killtext',icon('skull')+' Eliminated '+killName(this.state,e.victim))
+       this.killTimer=now+1450
+       mark('killtext',icon('skull')+(e.crit?' Headshot · ':' Eliminated ')+killName(this.state,e.victim))
      }
    }
  }
@@ -370,7 +405,7 @@ export class Game{
    el.animate([{opacity:1},{opacity:.95,offset:.22},{opacity:0}],t*1000)
  }
  hud(){
-   const s=this.state,p=this.view,now=performance.now(),t=s.mode==='training',dm=s.mode==='dm',round=['ranked','unranked'].includes(s.mode)
+   const s=this.state,p=this.view,now=performance.now(),t=s.mode==='training',dm=s.mode==='dm'||s.rules==='dm',round=['ranked','unranked'].includes(s.mode)||s.rules==='tactical'
    const won=s.winner===(dm?p.id:p.team),team=p.team,noPlay=!this.playable()
    const friends=s.players.filter(q=>q.team===team),enemies=s.players.filter(q=>q.team!==team)
    const bar=(team)=>team.map(u=>`<span class="${u.hp?'':'dead'}">${portrait(u.hero)}</span>`).join('')
@@ -419,16 +454,17 @@ export class Game{
  }
  minimap(){
    const c=$('#miniMap').getContext('2d'),m=MAPS[this.state.map],p=this.spectating()||this.view,s=this.state
+   const dm=s.mode==='dm'||s.rules==='dm',round=['ranked','unranked'].includes(s.mode)||s.rules==='tactical'
    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,260,260)
    c.translate(130,130);c.scale(125/m.size,125/m.size)
    c.fillStyle='#71859c91'
    for(const b of m.boxes)c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)
-   if(['ranked','unranked'].includes(s.mode)){
+   if(round){
      let dest=s.bomb||m.sites[1-s.attack]
      c.fillStyle='#ffb853bd';c.beginPath();c.arc(dest.x,dest.z,3.5,0,7);c.fill()
    }
    for(const u of s.players){
-     if(!u.hp||u.id===p.id||s.mode!=='training'&&(s.mode==='dm'||u.team!==p.team))continue
+     if(!u.hp||u.id===p.id||s.mode!=='training'&&(dm||u.team!==p.team))continue
      c.fillStyle=u.team===p.team?'#44ebfc':'#ff6637';c.beginPath();c.arc(u.x,u.z,.98,0,7);c.fill()
    }
    c.translate(p.x,p.z);c.rotate(-p.yaw);c.fillStyle='white'
@@ -482,10 +518,15 @@ export class Game{
      this.rendered()
      return
    }
+   if(this.commsUntil&&now>this.commsUntil){this.commsUntil=0;mark('comms','')}
    p.ads=!!(this.captured&&s.phase==='live'&&p.hp&&this.keys.ads&&p.slot!==2&&!p.reload)
+   this.bloom=Math.max(0,this.bloom*Math.exp(-dt*11))
    if(this.captured&&s.phase==='live'&&p.hp){
      const input=this.intent()
      if(input.fire)this.localFire(now,true)
+     const moveSpread=(input.f||input.r)?(input.run?.22:input.sneak?.02:.10):0
+     const ret=$('#aim .reticle')
+     if(ret)ret.style.transform=`translate(-50%,-50%) scale(${(1+Math.max(this.bloom,p.ads?0:moveSpread)*(p.ads?.35:1)).toFixed(3)})`
      input.dash=this.predictDash;this.predictDash=false
      if(input.dash||input.jump&&p.jet>0&&now-this.lastMove>150){sound.thrust();this.lastMove=now}
      else if((input.f||input.r)&&!input.sneak&&p.grounded&&now-this.lastMove>(input.run?240:360)){sound.foot();this.lastMove=now}

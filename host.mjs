@@ -84,7 +84,7 @@ export class Accounts {
     if (this.byName.has(key)) return;
     const token = randomBytes(32).toString('hex');
     const hash = digest(token);
-    const account = { id:randomBytes(8).toString('hex'), name, user, hash, rating:1000, loadout:[0,6,8] };
+    const account = { id:randomBytes(8).toString('hex'), name, user, hash, rating:1000, loadout:[0,6,8], wins:0, kills:0, deaths:0 };
     this.byName.set(key, account);
     this.byToken.set(hash, account);
     try { this.save(); }

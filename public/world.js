@@ -155,7 +155,7 @@ class Effects {
     const pos=vec(point);
     if(type==='kill')pos.y+=.94;
     const burst=type==='grenade'||type==='flash';
-    const tint=type==='flash'?0x97edff:burst?0xff8a2b:(e.hit||type==='kill')?0xff5142:0xffbb55;
+    const tint=type==='flash'?0x97edff:burst?0xff8a2b:(e.crit&&e.hit)?0xffdf59:(e.hit||type==='kill')?0xff5142:0xffbb55;
     if(type==='shot'){
       const p=e.id===me.id?me:players.find(p=>p.id===e.id);
       if(!p)return;

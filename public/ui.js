@@ -11,11 +11,12 @@ export const modes={
  ranked:['Ranked','trophy','5v5','Same objective rules as Unranked. Gain 20 rating for a win or lose 20 for a loss or early exit.'],
  tdm:['Team Deathmatch','swords','5v5','Respawn alongside your team. Reach 60 eliminations or lead after eight minutes.'],
  dm:['Deathmatch','skull','Free for all','Every pilot for themselves. Reach 30 eliminations or lead after eight minutes.'],
- training:['Training','target','1–5 pilots','Practice movement and test your loadout against respawning targets on Luna. No time limit.']
+ training:['Training','target','1–5 pilots','Practice movement and test your loadout against respawning targets on Luna. No time limit.'],
+ custom:['Custom','sliders-horizontal','1–10 pilots','Configure rules, arena, score limit, teams, and bots. Invite up to 10 friends and swap sides.']
 }
 export const defaults={quality:'medium',shadows:true,fov:76,bob:true,stats:false,flashDim:false,master:75,music:30,effects:70,voice:75,ui:55,muted:false,color:'#65ffbd',size:7,gap:4,width:2,dot:true,sens:1,adsSens:.68,invert:false,
- keys:{forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',run:'ShiftLeft',sneak:'KeyC',dash:'KeyQ',fire:'Mouse0',ads:'Mouse2',reload:'KeyR',use:'KeyE',heal:'KeyH',grenade:'KeyG',flash:'KeyF',primary:'Digit1',secondary:'Digit2',melee:'Digit3',loadout:'KeyB',board:'Tab'}}
-export const labels={forward:'Forward',back:'Back',left:'Left',right:'Right',jump:'Jump / jetpack',run:'Sprint',sneak:'Sneak',dash:'Dash',fire:'Fire',ads:'Aim',reload:'Reload',use:'Plant / defuse',heal:'Heal',grenade:'Grenade',flash:'Flash',primary:'Primary',secondary:'Sidearm',melee:'Knife',loadout:'Loadout',board:'Scoreboard'}
+ keys:{forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',run:'ShiftLeft',sneak:'KeyC',dash:'KeyQ',fire:'Mouse0',ads:'Mouse2',reload:'KeyR',use:'KeyE',heal:'KeyH',grenade:'KeyG',flash:'KeyF',primary:'Digit1',secondary:'Digit2',melee:'Digit3',loadout:'KeyB',board:'Tab',callout:'KeyV'}}
+export const labels={forward:'Forward',back:'Back',left:'Left',right:'Right',jump:'Jump / jetpack',run:'Sprint',sneak:'Sneak',dash:'Dash',fire:'Fire',ads:'Aim',reload:'Reload',use:'Plant / defuse',heal:'Heal',grenade:'Grenade',flash:'Flash',primary:'Primary',secondary:'Sidearm',melee:'Knife',loadout:'Loadout',board:'Scoreboard',callout:'Team callout'}
 defaults.keys.drills='KeyT'
 labels.drills='Aim drills'
 let prefs={}
@@ -53,9 +54,16 @@ export function settings(k){
 }
 export function arsenal(slot,loadout,note){
  const items=WEAPONS.map((w,i)=>({...w,i})).filter(w=>w.slot===slot)
+ const bar=(label,pct,val)=>`<div class="wstat"><span>${label}</span><i><b style="width:${pct}%"></b></i><small>${val}</small></div>`
  return tabs(loadout.map((i,s)=>[s,['Primary','Sidearm','Knife'][s]+' · '+WEAPONS[i].name,['crosshair','focus','zap'][s]]),slot,'slot')+
- `<p>${note}</p><div class="arsenal">${items.map(w=>`<button data-do="equip/${w.i}" class="gear ${w.i===loadout[slot]?'picked':''}">
+ `<p>${note}</p><div class="arsenal">${items.map(w=>{
+   const dmg=w.pellets>1?w.damage+'×'+w.pellets:w.damage
+   const dmgPct=Math.min(100,Math.round(w.damage*(w.pellets>1?4:1)/105*100))
+   const rpm=Math.round(60/w.delay),rpmPct=Math.min(100,Math.round(rpm/870*100))
+   const rngPct=Math.min(100,Math.round(w.range/110*100))
+   return `<button data-do="equip/${w.i}" class="gear ${w.i===loadout[slot]?'picked':''}">
  <div class="row between"><div class="mono">${w.type==='machinegun'?'Machine gun':w.type}</div>${w.i===loadout[slot]?icon('check'):''}</div>
- <img alt="" src="gear/${w.i}.webp"><div class="row between"><h3>${w.name}</h3><span class="mono">${w.slot===2?'Melee':(w.auto?'Auto':'Single')+' / '+w.mag}</span></div></button>`).join('')}</div>
+ <img alt="" src="gear/${w.i}.webp"><div class="row between"><h3>${w.name}</h3><span class="mono">${w.slot===2?'Melee':(w.auto?'Auto':'Single')+' / '+w.mag}</span></div>
+ <div class="wstats">${bar('DMG',dmgPct,dmg)}${bar('RATE',rpmPct,rpm)}${bar('RNG',rngPct,w.range+'m')}</div></button>`}).join('')}</div>
  <div class="gadgets row">${icon('bomb')} Grenade ${icon('sun')} Flash ${icon('syringe')} Heal +50 ${icon('rocket')} Jetpack</div>`
 }

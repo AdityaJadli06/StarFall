@@ -6,13 +6,21 @@ import { WebSocketServer } from 'ws';
 import { assets, Accounts } from './host.mjs';
 import { Match } from './match.mjs';
 import { Online } from './online.mjs';
-import { chooseMap, canEquip, WEAPONS } from './shared.js';
+import { chooseMap, canEquip, WEAPONS, MAPS } from './shared.js';
 
 const registry = new Accounts();
 const profiles = new Map();
 const parties = new Map();
 const matches = new Set();
-const modes = ['ranked','unranked','dm','tdm','training'];
+const modes = ['ranked','unranked','dm','tdm','training','custom'];
+const customDefaults = ()=>({active:false,rules:'tactical',map:-1,bots:true,goal:15});
+const sanitizeCustom = (c={})=>({
+  active:!!c.active,
+  rules:['tactical','tdm','dm'].includes(c.rules)?c.rules:'tactical',
+  map:Number.isInteger(c.map)&&MAPS[c.map]?c.map:-1,
+  bots:c.bots!==false,
+  goal:Number.isInteger(c.goal)&&c.goal>=1&&c.goal<=100?c.goal:(c.rules==='tdm'?60:c.rules==='dm'?30:15)
+});
 const host = createServer(assets);
 const sockets = new WebSocketServer({
   noServer:true, maxPayload:4096,
@@ -44,15 +52,23 @@ function send(ws, msg) {
   if (ws?.readyState === 1 && ws.bufferedAmount < 524288) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
 }
 function reject(ws,message,code) { send(ws,{t:'error',message,code}); }
-function publicProfile({id,name,user,rating,loadout}) { return {id,name,user,rating,loadout}; }
+function publicProfile({id,name,user,rating,loadout,wins=0,kills=0,deaths=0}) { return {id,name,user,rating,loadout,wins,kills,deaths}; }
 function sendProfile(p) {
   send(p.ws,{t:'profile',token:p.token,me:publicProfile(p.account)});
 }
+function leaderboardList() {
+  return [...registry.byName.values()]
+    .sort((a,b)=>b.rating-a.rating||(b.wins||0)-(a.wins||0)||(b.kills||0)-(a.kills||0))
+    .slice(0,20)
+    .map(({id,name,user,rating,wins=0,kills=0,deaths=0})=>({id,name,user,rating,wins,kills,deaths}));
+}
 function lobby(party) {
   if (party.inGame || !party.members.length) return;
-  const {code,members,queue} = party;
+  const {code,members,queue,custom} = party;
   const msg = JSON.stringify({
-    t:'lobby',code,leader:members[0].account.id,members:members.map(p=>publicProfile(p.account)),
+    t:'lobby',code,leader:members[0].account.id,
+    members:members.map(p=>({...publicProfile(p.account),team:p.team||0})),
+    custom,
     queue:queue ? {
       mode:queue.mode,first14:queue.first14,left:Math.max(0,(queue.until-Date.now())/1000)
     } : null
@@ -65,10 +81,12 @@ function attach(p,party) {
     let code;
     do { code = Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join(''); }
     while (parties.has(code));
-    party = {code,members:[],queue:null,inGame:false};
+    party = {code,members:[],queue:null,inGame:false,custom:customDefaults()};
     parties.set(code,party);
   }
   p.party = party;
+  const c0=party.members.filter(m=>!m.team).length, c1=party.members.length-c0;
+  p.team = party.custom?.active && c1<c0 ? 1 : 0;
   party.members.push(p);
   lobby(party);
 }
@@ -130,13 +148,15 @@ function connect(ws, data) {
 
 const rating = a => a.members.reduce((sum,p)=>sum+p.account.rating,0)/a.members.length;
 function launch(first) {
-  const {mode,first14} = first.queue;
-  const map=chooseMap(mode);
-  const candidates = mode === 'training' ? [] : [...parties.values()].filter(q =>
+  const {mode,first14,custom} = first.queue;
+  const map = mode==='custom' && custom?.map>=0 ? custom.map : chooseMap(mode==='custom'?(custom.rules==='tactical'?'unranked':custom.rules):mode);
+  const candidates = (mode === 'training' || mode === 'custom') ? [] : [...parties.values()].filter(q =>
     q !== first && q.queue?.mode === mode && q.queue.first14 === first14 &&
     (mode !== 'ranked' || Math.abs(rating(q)-rating(first)) <= 250));
   candidates.sort((a,b)=>b.members.length-a.members.length || a.queue.until-b.queue.until);
-  const teams = [[...first.members],[]];
+  const teams = mode==='custom'
+    ? [first.members.filter(m=>!m.team), first.members.filter(m=>m.team===1)]
+    : [[...first.members],[]];
   const grouped = [first];
   for (const q of candidates) {
     const i = teams[0].length < teams[1].length ? 0 : 1;
@@ -150,7 +170,7 @@ function launch(first) {
     const wire = JSON.stringify(msg);
     for (const p of room.people) send(p.ws,wire);
   };
-  room.match = new Match(mode,map,teams.map(team=>team.map(p=>p.account)),broadcast,first14);
+  room.match = new Match(mode,map,teams.map(team=>team.map(p=>p.account)),broadcast,first14,custom);
   room.broadcast = broadcast;
   for (const q of grouped) {
     q.inGame = true;
@@ -163,13 +183,22 @@ function launch(first) {
 function settle(room) {
   room.settled = true;
   const {mode,winner,players} = room.match;
-  if (mode !== 'ranked' || winner === null) return;
+  if (mode === 'training') return;
   for (const p of room.people) {
     const mate = players.find(u=>u.id === p.account.id);
-    p.account.rating = Math.max(0, p.account.rating + (mate.team === winner ? 20 : -20));
-    sendProfile(p);
+    if (!mate) continue;
+    if (mode !== 'custom') {
+      p.account.kills = (p.account.kills||0) + mate.kills;
+      p.account.deaths = (p.account.deaths||0) + mate.deaths;
+      const won = mode === 'dm' ? winner === mate.id : winner === mate.team;
+      if (won) p.account.wins = (p.account.wins||0) + 1;
+      if (mode === 'ranked' && winner !== null) {
+        p.account.rating = Math.max(0, p.account.rating + (mate.team === winner ? 20 : -20));
+      }
+      sendProfile(p);
+    }
   }
-  persist();
+  if (mode !== 'custom') persist();
 }
 function disband(room) {
   matches.delete(room);
@@ -195,6 +224,7 @@ function handle(ws, data) {
     else if(data.action==='stop')online.stop();
     return;
   }
+  if (data.t === 'leaderboard') return send(ws, {t:'leaderboard', top:leaderboardList()});
   if (data.t === 'leave') {
     detach(p);
     attach(p);
@@ -223,10 +253,34 @@ function handle(ws, data) {
     const other = typeof data.code === 'string' && parties.get(data.code.trim().toUpperCase());
     if (!other) return reject(ws,'No lobby with that code on this server.');
     if (other === party) return reject(ws,'Already in that lobby.');
-    if (other.members.length >= 5) return reject(ws,'That lobby already has five players.');
+    const limit = other.custom?.active ? 10 : 5;
+    if (other.members.length >= limit) return reject(ws, limit===10?'That custom lobby already has ten players.':'That lobby already has five players.');
     if (other.inGame || other.queue || party.queue) return reject(ws,'Lobby is busy.');
     detach(p);
     attach(p,other);
+    return;
+  }
+  if (data.t === 'team') {
+    if (!party.custom?.active || party.queue) return;
+    const target = p.team ? 0 : 1;
+    if (party.members.filter(m=>m.team===target).length >= 5) return reject(ws,'That team already has five players.');
+    p.team = target;
+    lobby(party);
+    return;
+  }
+  if (data.t === 'custom') {
+    if (party.members[0] !== p) return reject(ws,'Only the party leader can configure custom matches.');
+    if (party.queue) return;
+    party.custom = sanitizeCustom(data);
+    if (!party.custom.active && party.members.length > 5) {
+      party.custom.active = true;
+      return reject(ws,'Custom mode stays active while more than 5 players are in the party.');
+    }
+    if (party.custom.active) {
+      const c0 = party.members.filter(m=>!m.team).length;
+      if (c0 > 5) party.members.slice(5).forEach(m=>{m.team=1;});
+    } else party.members.forEach(m=>{m.team=0;});
+    lobby(party);
     return;
   }
   if (['queue','fill','cancel'].includes(data.t) && party.members[0] !== p) return reject(ws,'Only the party leader can manage matchmaking.');
@@ -234,6 +288,17 @@ function handle(ws, data) {
     const {mode} = data;
     if (!modes.includes(mode)) return reject(ws,'Invalid mode.');
     if (party.members.some(q=>!q.ws)) return reject(ws,'Waiting for a party member to reconnect.');
+    if (mode === 'custom') {
+      const custom = sanitizeCustom({...party.custom, ...(data.custom||{}), active:true});
+      party.custom = custom;
+      const t0 = party.members.filter(m=>!m.team).length, t1 = party.members.length - t0;
+      if (!custom.bots && custom.rules !== 'dm' && (!t0 || !t1)) return reject(ws,'Place at least one pilot on each team or enable bots.');
+      if (!custom.bots && custom.rules === 'dm' && party.members.length < 2) return reject(ws,'Add another pilot or enable bots for Deathmatch.');
+      party.queue = {mode,first14:false,custom,until:Date.now()};
+      launch(party);
+      return;
+    }
+    if (party.members.length > 5) return reject(ws,'Standard modes allow up to five players in a party.');
     const first14 = (mode==='unranked' || mode==='ranked') && data.first14 === true;
     party.queue = {mode,first14,until:Date.now()+6000};
     if (mode === 'training') launch(party);
