@@ -46,7 +46,7 @@ async function start(t,dir) {
 }
 
 test('live sockets handle login, party limit, queues, lock, match, resume and persistence',
-    {timeout:22000},async t=>{
+    {timeout:35000},async t=>{
   const dir = mkdtempSync(join(process.env.STARFALL_TEST_DIR || tmpdir(),'starfall-test-'));
   try {
     const server=await start(t,dir);

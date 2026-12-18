@@ -62,16 +62,17 @@ test('ranked and unranked always use first to 15; only custom supports alternate
     game.begin();
     assert.equal(game.state().goal,15);
   }
-  const custom = new Match('custom',2,[[ada],[eli]],undefined,false,{rules:'tactical',bots:false,goal:14});
+  const custom = new Match('custom',2,[[ada],[eli]],undefined,false,{rules:'tactical',bots:false,goal:10});
   custom.begin();
-  assert.equal(custom.state().goal,14);
-  for (let i=0;i<26;i++) advance(custom,i%2);
-  assert.equal(custom.round,27);
-  assert.equal(custom.phase,'live');
-  advance(custom,1);
+  assert.equal(custom.state().goal,10);
+  for (let i=0;i<8;i++) advance(custom,0);
+  assert.equal(custom.attack,0);
+  advance(custom,0);
+  assert.equal(custom.attack,1);
+  advance(custom,0);
   assert.equal(custom.phase,'end');
   assert.equal(custom.ot,0);
-  assert.equal(custom.winner,1);
+  assert.equal(custom.winner,0);
 });
 test('training replenishes flash and grenade independently after eight seconds',()=>{
   const game = match('training',3);
@@ -89,13 +90,12 @@ test('training replenishes flash and grenade independently after eight seconds',
 });
 test('14–14 enters overtime, skips draw vote after OT 1, then opens draw vote after OT 2+',()=>{
   const game = tied();
-  // OT 1 split pair does not ask to draw
+  // OT 1 split pair does not ask to draw and continues straight to OT 2
   assert.equal(game.ot,1);
   advance(game,0);
   assert.equal(game.attack,1);
   advance(game,1);
-  assert.equal(game.phase,'buy');
-  game.tick(game.left+.01);
+  assert.equal(game.phase,'live');
   // From OT 2 onwards, each split pair opens a draw vote
   for (let i=2;i<=4;i++) {
     assert.equal(game.ot,i);
@@ -119,7 +119,6 @@ test('two consecutive overtime wins, including those straddling a draw vote',()=
     if (split) {
       // Finish OT 1 split, then split OT 2 to reach the draw vote before winning two straight
       advance(game,1); advance(game,0);
-      game.tick(game.left+.01);
       advance(game,1);
     }
     advance(game,0);
