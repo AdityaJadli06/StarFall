@@ -1,13 +1,13 @@
 // Geometry, avatar data and prediction shared by the client and match simulation.
 export const HEROES = [
- ['Arjun','India','hi-IN','सितारों के पार मिलते हैं।','See you beyond the stars.','#ff793f','Orbital pilot'],
- ['Rei','Japan','ja-JP','星の道を切り開こう。','Let’s blaze a trail through the stars.','#4cd6ee','Robotics specialist'],
- ['Nova','United States','en-US','Gravity never held us back.','Gravity never held us back.','#e7ebf8','Mission commander'],
- ['Caio','Brazil','pt-BR','O céu é só o começo.','The sky is just the beginning.','#ffcc32','Flight engineer'],
- ['Tara','India','hi-IN','हम साथ हैं, तो हर मंज़िल करीब है।','Together, every destination is within reach.','#b787ff','Aerospace engineer'],
- ['Luc','France','fr-FR','Ensemble, on ira plus loin.','Together we’ll go further.','#45db97','Test pilot'],
- ['Vera','Russia','ru-RU','Нас ждут звёзды.','The stars are waiting for us.','#ff4757','Spacewalk specialist']
-].map(([name,country,lang,line,translation,color,role])=>({name,country,lang,line,translation,color,role}))
+ ['Arjun','India','hi-IN','सितारों के पार मिलते हैं।','See you beyond the stars.','#ff793f','Orbital pilot','m'],
+ ['Rei','Japan','ja-JP','星の道を切り開こう。','Let’s blaze a trail through the stars.','#4cd6ee','Robotics specialist','f'],
+ ['Nova','United States','en-US','Gravity never held us back.','Gravity never held us back.','#e7ebf8','Mission commander','f'],
+ ['Caio','Brazil','pt-BR','O céu é só o começo.','The sky is just the beginning.','#ffcc32','Flight engineer','m'],
+ ['Tara','India','hi-IN','हम साथ हैं, तो हर मंज़िल करीब है।','Together, every destination is within reach.','#b787ff','Aerospace engineer','f'],
+ ['Luc','France','fr-FR','Ensemble, on ira plus loin.','Together we’ll go further.','#45db97','Test pilot','m'],
+ ['Vera','Russia','ru-RU','Нас ждут звёзды.','The stars are waiting for us.','#ff4757','Spacewalk specialist','f']
+].map(([name,country,lang,line,translation,color,role,gender])=>({name,country,lang,line,translation,color,role,gender}))
 
 export const WEAPONS = [
  ['Helix','rifle',0,27,.105,30,1.9,.014,1,88,true,1.42],

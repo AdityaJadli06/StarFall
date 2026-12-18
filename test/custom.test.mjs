@@ -7,8 +7,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
+import { HEROES } from '../shared.js';
 import { Match } from '../match.mjs';
 import { trigger } from '../combat.mjs';
+
+test('all pilots have accurate gender tags for voice selection', () => {
+  const byName = Object.fromEntries(HEROES.map(h => [h.name, h.gender]));
+  assert.deepEqual(byName, {
+    Arjun: 'm', Rei: 'f', Nova: 'f', Caio: 'm', Tara: 'f', Luc: 'm', Vera: 'f'
+  });
+});
 
 test('headshot emits crit flag on shot/kill and directional hit event on target', () => {
   const events = [];

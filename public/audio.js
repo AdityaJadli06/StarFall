@@ -139,17 +139,50 @@ export const foot=()=>{
 }
 export const thrust=()=>tone(1200,350,.4,.34,'noise','effects',0,.065)
 export const tick=()=>tone(897,897,.15,.13)
+const maleVoice=/\b(male|david|mark|guy|andrew|christopher|brian|eric|roger|steffan|ryan|george|daniel|alex|fred|rishi|madhur|hemant|prabhat|kalpit|keita|ichiro|naoki|otoya|antonio|fabio|julio|donato|nicolau|valerio|henri|paul|claude|alain|jerome|thomas|remy|dmitry|pavel|maksim|yuri)\b/i
+const femaleVoice=/\b(female|zira|aria|jenny|ava|emma|michelle|ana|sara|samantha|victoria|karen|moira|tessa|lekha|swara|kalpana|heera|neerja|ananya|kavya|nanami|haruka|ayumi|sayaka|kyoko|aiko|mayu|shiori|francisca|maria|heloisa|thalita|brenda|donata|giovanna|leila|hortense|denise|julie|eloise|brigitte|amelie|celeste|charline|irina|svetlana|dariya|milena|katya)\b/i
+const voiceGender=name=>maleVoice.test(name)?'m':femaleVoice.test(name)?'f':null
+export function pickVoice(voices,lang,gender){
+ const base=lang.split('-')[0]
+ const pool=voices.filter(v=>v.lang===lang||v.lang?.split('-')[0]===base)
+ if(!pool.length)return {voice:null,matched:false}
+ let best=pool[0],bestScore=-999,bestMatched=false
+ for(const v of pool){
+   const g=voiceGender(v.name||'')
+   let score=(v.lang===lang?10:0)+(/natural|online|google/i.test(v.name||'')?2:0)
+   if(g===gender)score+=25
+   else if(g&&g!==gender)score-=25
+   if(score>bestScore){bestScore=score;best=v;bestMatched=g===gender}
+ }
+ return {voice:best,matched:bestMatched}
+}
 export function speak(h,preview=false){
  const captions=()=>{if(preview)toast('No matching voice is installed. Dialogue will appear as subtitles.')}
  if(!window.speechSynthesis)return captions()
  if(!config.voice||!config.master){if(preview)toast('Dialogue is muted in audio settings.');return}
  speechSynthesis.cancel()
- let u=new SpeechSynthesisUtterance(h.line)
- u.lang=h.lang;u.volume=config.master*config.voice/10000
- let voices=speechSynthesis.getVoices(),available=voices.filter(v=>v.lang.split('-')[0]===h.lang.split('-')[0])
- if(voices.length&&!available.length)return captions()
- u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))captions()}
- if(available.length)u.voice=available.find(v=>v.lang===h.lang)||available[0]
- u.rate=.95
- speechSynthesis.speak(u)
+ const deliver=()=>{
+   const voices=speechSynthesis.getVoices()
+   const {voice,matched}=pickVoice(voices,h.lang,h.gender)
+   if(voices.length&&!voice)return captions()
+   const u=new SpeechSynthesisUtterance(h.line)
+   u.lang=h.lang;u.volume=config.master*config.voice/10000
+   if(voice)u.voice=voice
+   const g=voice?voiceGender(voice.name||''):null
+   if(h.gender==='m'){
+     u.pitch=matched?.94:g==='f'?.68:.74
+     u.rate=.93
+   }else{
+     u.pitch=matched?1.05:g==='m'?1.28:1.08
+     u.rate=.96
+   }
+   u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))captions()}
+   speechSynthesis.speak(u)
+ }
+ if(!speechSynthesis.getVoices().length){
+   let done=false
+   const once=()=>{if(done)return;done=true;speechSynthesis.removeEventListener?.('voiceschanged',once);deliver()}
+   speechSynthesis.addEventListener?.('voiceschanged',once)
+   setTimeout(once,200)
+ }else deliver()
 }
