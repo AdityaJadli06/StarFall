@@ -91,8 +91,9 @@ test('live sockets handle login, party limit, queues, lock, match, resume and pe
     const other = await server.connect();
     other.send({t:'register',name:'Extra player',user:'extra'});
     await other.read('profile');
-    other.send({t:'queue',mode:'ranked',map:1,first14:true});
-    await other.read('lobby',m=>m.queue?.first14===true);
+    other.send({t:'queue',mode:'unranked',map:1,first14:true});
+    const queued=await other.read('lobby',m=>m.queue?.mode==='unranked');
+    assert.equal(queued.queue.first14,false);
     for (const c of [first,opponent]) {
       c.send({t:'queue',mode:'ranked',map:1});
       await c.read('lobby',m=>m.queue?.mode==='ranked');
