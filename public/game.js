@@ -45,7 +45,7 @@ export class Game{
     <div id="aim"></div><div id="hitmark"></div>
     <div id="matchbar"></div><div id="brief"></div>
     <div class="radar"><canvas width="260" height="260" id="miniMap"></canvas><div id="where"></div></div>
-    <div id="fps" class="mono"></div><div id="feed"></div><div id="killtext"></div>
+    <div id="fps" class="mono"></div><div id="feed"></div><div id="killtext"></div><div id="tutorial"></div>
     <div id="interact"></div><div id="health"></div><div id="utility"></div><div id="equipment"></div><div id="tab"></div><div id="flash"></div>
     <div id="comms"></div><div id="controls"></div><div id="subtitle"></div><div id="scoreDrill"></div><div id="readyDrill"></div>`
    $('#results').innerHTML='<div class="loading over">Loading arena</div>'
@@ -127,12 +127,44 @@ export class Game{
    if(this.disposed||!this.world||this.failed||!this.playable())return
    const el=$('#results')
    if(this.captured){el.innerHTML='';return}
-   el.innerHTML=`<div class="deploy"><div class="over">${modes[this.state.mode][0]} / ${MAPS[this.state.map].name}</div>
+   el.innerHTML=`<div class="deploy"><div class="over">${this.tutorial?'Interactive Tutorial':modes[this.state.mode][0]} / ${MAPS[this.state.map].name}</div>
      ${btn('capture',this.hasPlayed?'Resume':'Click to deploy','mouse')}
-     <div class="row">${mini('pause','Menu','settings')}${canEquip(this.state)?mini('loadout','Loadout','crosshair'):''}${this.state.mode==='training'?mini('drills','Aim drills','target'):''}</div></div>`
+     <div class="row">${mini('pause','Menu','settings')}${this.tutorial?mini('skiptutorial','Skip tutorial','skip-forward'):canEquip(this.state)?mini('loadout','Loadout','crosshair'):''}${!this.tutorial&&this.state.mode==='training'?mini('drills','Aim drills','target'):''}</div></div>`
+ }
+ startTutorial(){
+   this.tutorial={step:0,moveTime:0,shots:0,dashed:false,jet:false,reloaded:false,gadget:false,doneAt:0}
+   this.renderTutorial()
+   if(!this.captured)this.prompt()
+ }
+ skipTutorial(){
+   this.tutorial=null
+   mark('tutorial','')
+   if(!this.captured)this.prompt()
+ }
+ renderTutorial(){
+   const t=this.tutorial
+   if(!t){mark('tutorial','');return}
+   const steps=[
+     ['Move & Look',`Hold ${key('forward')} ${key('left')} ${key('back')} ${key('right')} and aim with the mouse`],
+     ['Sprint & Dash',`Hold ${key('run')} to sprint, tap ${key('dash')} to Dash`],
+     ['Jetpack Thrust',`Hold ${key('jump')} to fly into the air`],
+     ['Fire Weapon',`Click ${key('fire')} twice (${Math.min(2,t.shots)}/2) · Hold ${key('ads')} to zoom`],
+     ['Reload & Gear',`Press ${key('reload')} to reload or ${key('primary')}/${key('secondary')}/${key('melee')} to switch`],
+     ['Throw Gadget',`Press ${key('grenade')} Grenade or ${key('flash')} Flash`]
+   ]
+   if(t.step>=steps.length){
+     mark('tutorial',`<div class="tutBox done"><div class="over pos">Tutorial complete</div><strong>You are ready for live matches!</strong><small>Keep practicing here or press <kbd>Esc</kbd> → Leave match to join Unranked, Ranked, or Custom.</small></div>`)
+     return
+   }
+   const [title,hint]=steps[t.step]
+   mark('tutorial',`<div class="tutBox"><div class="row between"><span class="over">Step ${t.step+1} / ${steps.length}</span><small class="dim"><kbd>Esc</kbd> Skip / Menu</small></div><strong>${title}</strong><div class="tutHint">${hint}</div><div class="tutBars">${steps.map((_,i)=>`<i class="${i<t.step?'done':i===t.step?'on':''}"></i>`).join('')}</div></div>`)
  }
  act(action){
    const p=this.view,at=performance.now(),num=++this.action
+   if(this.tutorial){
+     if(['reload','0','1','2'].includes(action))this.tutorial.reloaded=true
+     if(['grenade','flash'].includes(action))this.tutorial.gadget=true
+   }
    if(p.hp&&['live','buy'].includes(this.state.phase)){
      const a={action,num,at}
      this.actions.push(a)
@@ -198,6 +230,7 @@ export class Game{
    if(p.slot!==2&&pendingAmmo>=p.ammo)return
    if(p.slot!==2&&!p.ammo)return
    this.nextShot=now+gun.delay*1000
+   if(this.tutorial)this.tutorial.shots++
    this.bloom=Math.min(.58,this.bloom+Math.max(.08,(gun.spread||.01)*12))
    const shotId=++this.shotSeq
    const hit=predictShot(p,weapon,MAPS[this.state.map],this.timelinePlayers||this.state.players,this.state.mode)
@@ -535,6 +568,16 @@ export class Game{
        for(const k of ['x','y','z']){p[k]+=this.adjust[k]*f;this.adjust[k]*=1-f}
      }
      move(p,input,MAPS[s.map],dt)
+     if(this.tutorial){
+       const t=this.tutorial
+       if(t.step===0&&(input.f||input.r)){t.moveTime+=dt;if(t.moveTime>=.55){t.step=1;sound.tick();this.renderTutorial()}}
+       else if(t.step===1&&(input.dash||p.dash>0)){t.step=2;sound.tick();this.renderTutorial()}
+       else if(t.step===2&&input.jump&&!p.grounded){t.step=3;sound.tick();this.renderTutorial()}
+       else if(t.step===3&&t.shots>=2){t.step=4;sound.tick();this.renderTutorial()}
+       else if(t.step===4&&t.reloaded){t.step=5;sound.tick();this.renderTutorial()}
+       else if(t.step===5&&t.gadget){t.step=6;t.doneAt=now;sound.chime(true);localStorage.sfTutorialDone='1';this.renderTutorial()}
+       else if(t.step===6&&now-t.doneAt>5000)this.skipTutorial()
+     }
    }
    const players=this.timeline.sample(now,p)
    this.timelinePlayers=players

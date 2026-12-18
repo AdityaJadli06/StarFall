@@ -17,7 +17,7 @@ const linkForParty=()=>sharing?.link?sharing.link+'&party='+lobby.code:''
 function statusLabel(){
  $('#status').textContent=cloud?'Cloud online':guest?'Online guest':sharing?.phase==='ready'?'Hosting online':sharing?'Local host':'Server online'
 }
-let ws,me,lobby,state,game,ping=0,mode='unranked',screen='',panel='',pref='controls',slot=0,binding='',slide=0,choice=0,selectionKey='',first14=false,topPilots=[]
+let ws,me,lobby,state,game,ping=0,mode='unranked',screen='',panel='',pref='controls',slot=0,binding='',slide=0,choice=0,selectionKey='',first14=false,topPilots=[],tutorialPending=false
 let customCfg={active:false,rules:'tactical',map:-1,bots:true,goal:15}
 const send=o=>{if(ws?.readyState===1)ws.send(JSON.stringify(o))}
 const active=()=>state&&state.phase!=='select'
@@ -42,7 +42,7 @@ function setScreen(s){
  screen=s;document.body.dataset.screen=s
  if(s==='match')page.replaceChildren()
  $('#shell').hidden=s==='match';$('#scene').hidden=s==='match';$('#play').hidden=s!=='match'
- nav.innerHTML=s==='lobby'?`<button class="active" data-do="play">${icon('play')}Play</button><button data-do="pilots">${icon('users')}Pilots</button><button data-do="leaderboard">${icon('trophy')}Leaderboard</button>`:''
+ nav.innerHTML=s==='lobby'?`<button class="active" data-do="play">${icon('play')}Play</button><button data-do="pilots">${icon('users')}Pilots</button><button data-do="leaderboard">${icon('trophy')}Leaderboard</button><button data-do="tutorial">${icon('circle-help')}Tutorial</button>`:''
 }
 function register(){
  setScreen('profile')
@@ -142,7 +142,12 @@ function message(m){
        const q=$('#queueLeft');if(q)q.textContent=Math.ceil(m.queue.left)+'s';break
      }
      if(m.queue){mode=m.queue.mode;first14=!!m.queue.first14}
-     renderLobby();break
+     renderLobby()
+     if(!localStorage.sfTutorialDone&&!m.queue&&!panel){
+       localStorage.sfTutorialDone='seen'
+       showPanel('tutorial')
+     }
+     break
    }
    case 'state':{
      const previous=state;state=m
@@ -155,9 +160,11 @@ function message(m){
        if(state.phase==='select'){
          choice=mine().hero??0;selectionKey='';setScreen('select');sound.chime()
          import('./world.js').catch(err)
+         if(tutorialPending)send({t:'lock',hero:choice})
        }else if(!game){
          setScreen('match');sound.volume(true)
          game=new Game(me.id,send,showPanel)
+         if(tutorialPending){tutorialPending=false;game.startTutorial()}
        }
      }
      if(state.phase==='select')renderSelection()
@@ -282,6 +289,17 @@ function showPanel(a){
    dialog('Loadout',arsenal(slot,me.loadout,note))
  }
  if(a==='pilots')dialog('Pilot roster',crewList())
+ if(a==='tutorial')dialog('Pilot briefing · Tutorial',`
+   <div class="over">Welcome to Starfall</div>
+   <p>New to orbital combat? Play a fast 60-second interactive tutorial in Luna Range, or skip straight to the lobby.</p>
+   <div class="tutGrid">
+     <div><strong>${icon('move')} Move &amp; Jetpack</strong><small>W A S D to move, Shift to sprint, Q to dash, Space to fly.</small></div>
+     <div><strong>${icon('crosshair')} Aim &amp; Fire</strong><small>LMB to fire, RMB to aim, R to reload, 1/2/3 to swap gear.</small></div>
+     <div><strong>${icon('bomb')} Gadgets &amp; Comms</strong><small>G Grenade, F Flash, H Heal (+50), V + 1–5 Team callout.</small></div>
+     <div><strong>${icon('target')} Objectives</strong><small>Plant/defuse the nuke in Unranked/Ranked, or customize in Custom.</small></div>
+   </div>
+   <div class="row">${mini('skiptutorial','Skip tutorial','skip-forward')}${btn('starttutorial','Start guided tutorial','play')}</div>
+ `)
  if(a==='leaderboard'){
    const rows=topPilots.length?topPilots.map((u,i)=>`<div class="tr ${u.id===me.id?'self':''}"><span>#${i+1}</span><span>${u.name} <small class="dim">@${u.user}</small></span><b>${u.rating}</b><b>${u.wins||0}</b><b>${u.kills||0}/${u.deaths||0}</b></div>`).join(''):'<p class="dim">Play a match to appear on the leaderboard.</p>'
    dialog('Top pilots',`<div class="lb"><div class="tr head"><span>#</span><span>Pilot</span><span>RP</span><span>W</span><span>K/D</span></div>${rows}</div>`)
@@ -296,7 +314,7 @@ function showPanel(a){
    dialog('Join party',`<form id="join"><label>Party code<span class="field">${icon('users')}<input id="code" placeholder="Six-character code" minlength="6" maxlength="6" autocomplete="off" required></span></label><button class="btn" type="submit">Join party ${icon('arrow-right')}</button></form>`,true)
    $('#code').focus()
  }
- if(a==='pause')dialog('Match menu',`<p>${modes[state.mode][0]} · ${MAPS[state.map].name}<br>The match continues while this menu is open.</p><div class="stack">${state.mode==='training'?mini('drills','Aim drills','target'):''}${canEquip(state)?mini('loadout','Loadout','crosshair'):''}${mini('settings','Settings','settings')}${mini('quit','Leave match','log-out')}</div>${btn('close','Resume','play')}`,true)
+ if(a==='pause')dialog('Match menu',`<p>${modes[state.mode][0]} · ${MAPS[state.map].name}<br>The match continues while this menu is open.</p><div class="stack">${game?.tutorial?mini('skiptutorial','Skip tutorial','skip-forward'):''}${state.mode==='training'?mini('drills','Aim drills','target'):''}${canEquip(state)?mini('loadout','Loadout','crosshair'):''}${mini('settings','Settings','settings')}${mini('quit','Leave match','log-out')}</div>${btn('close','Resume','play')}`,true)
  if(a==='quit')dialog('Leave match?',`<p>Return to a solo lobby.${state.mode==='ranked'?' Leaving a ranked match costs 20 rating points.':''}</p>${mini('close','Stay in match')}${btn('leave','Leave match','log-out')}`,true)
  if(a==='reset')dialog('Reset settings?',`<p>Restore all controls, graphics, audio and crosshair settings to their defaults.</p>${btn('confirmreset','Reset settings')}`,true)
 }
@@ -391,7 +409,21 @@ document.addEventListener('click',async e=>{
    close()
  }
  if(a==='close')close()
- if(['settings','loadout','pilots','drills','join','invite','pause','quit','reset','passport','endhost'].includes(a))showPanel(a)
+ if(['settings','loadout','pilots','drills','join','invite','pause','quit','reset','passport','endhost','tutorial'].includes(a))showPanel(a)
+ if(a==='skiptutorial'){
+   localStorage.sfTutorialDone='1'
+   tutorialPending=false
+   if(game?.tutorial){game.skipTutorial();close();return}
+   close(false)
+   toast('Tutorial skipped. You can replay it anytime from the top bar.')
+ }
+ if(a==='starttutorial'){
+   localStorage.sfTutorialDone='1'
+   if(game&&state?.mode==='training'){game.startTutorial();close();return}
+   tutorialPending=true
+   close(false)
+   send({t:'queue',mode:'training'})
+ }
  if(a==='leaderboard'){send({t:'leaderboard'});showPanel('leaderboard')}
  if(a==='import')$('#passfile').click()
  if(a==='backup'){

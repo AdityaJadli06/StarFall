@@ -112,6 +112,16 @@ kbd{font:500 11px/1.1 Mono;min-width:18px;text-align:center;display:inline-block
 #comms:empty{display:none}
 #comms span{background:var(--ink);border:1px solid var(--line);padding:6px 11px;font:500 12px Mono;white-space:nowrap}
 #feed .hs{color:#ffdf59;margin-right:4px}
+#tutorial{top:14%;right:2.2%;max-width:300px}
+.tutBox{background:linear-gradient(120deg,#0b1725f0,#07101be6);border-left:3px solid var(--hot);padding:12px 15px;box-shadow:0 10px 35px #0008;display:grid;gap:6px}
+.tutBox.done{border-color:var(--mint)}
+.tutBox .over{font-size:10px;letter-spacing:.14em}
+.tutBox strong{font:700 18px/1.15 Cond;letter-spacing:.03em;text-transform:uppercase}
+.tutHint{font-size:13px;color:#d6e2f0;line-height:1.4}
+.tutBars{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:4px}
+.tutBars i{height:4px;background:#ffffff24}
+.tutBars i.done{background:var(--mint)}
+.tutBars i.on{background:var(--hot)}
 @media(max-width:990px){#health .portrait,.slotsHUD kbd{display:none}#equipment,#health,#utility{padding:8px}#utility{gap:9px}#matchbar .portrait{width:17px}.ammo img{width:100px}.slotsHUD{font-size:12px}#controls{bottom:calc(4% + 74px)}}
 @media(max-height:650px){.board{padding:12px}.tr{padding:3px 8px}.center{padding:10px}}
 

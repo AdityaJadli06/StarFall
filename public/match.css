@@ -45,7 +45,15 @@ body[data-screen=lobby] main{padding:8px 0}
 .lb{width:min(760px,100%);background:#0c1521e0;border:1px solid var(--line);padding:20px 24px}
 .lb .tr{grid-template-columns:10% 38% 16% 12% 24%}
 .lb .head{color:var(--fade);font:500 11px Mono;text-transform:uppercase}
-@media(max-width:720px){.modes{grid-template-columns:repeat(3,minmax(0,1fr))}.customBox{grid-template-columns:1fr}}
+.tutGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 6px}
+.tutGrid>div{background:#121e2dc9;border:1px solid var(--line);padding:13px 15px;display:grid;gap:6px}
+.tutGrid strong{display:flex;align-items:center;gap:8px;font:700 16px Cond;text-transform:uppercase;color:white}
+.tutGrid strong svg{color:var(--hot);width:17px;height:17px}
+.tutGrid small{color:#c0cddb;font-size:13px;line-height:1.4}
+.dbody .row:has([data-do=starttutorial]){margin-top:18px}
+.dbody .row:has([data-do=starttutorial]) .mini{flex:0 0 auto;min-height:clamp(54px,7.1vh,78px);padding:0 22px}
+.dbody .row:has([data-do=starttutorial]) .btn{margin-top:0}
+@media(max-width:720px){.modes{grid-template-columns:repeat(3,minmax(0,1fr))}.customBox,.tutGrid{grid-template-columns:1fr}}
 .slots>*{height:clamp(44px,6.8vh,72px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#101c2aa8;border:1px dashed #77889c77;color:var(--fade);font-size:12px}
 .slots .member{border:1px solid #a6bfd75c;background:#26354ac9;color:white}
 .member span{max-width:90%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
