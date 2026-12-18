@@ -299,8 +299,7 @@ function handle(ws, data) {
       return;
     }
     if (party.members.length > 5) return reject(ws,'Standard modes allow up to five players in a party.');
-    const first14 = (mode==='unranked' || mode==='ranked') && data.first14 === true;
-    party.queue = {mode,first14,until:Date.now()+6000};
+    party.queue = {mode,first14:false,until:Date.now()+6000};
     if (mode === 'training') launch(party);
     else lobby(party);
   } else if (data.t === 'fill' && party.queue) launch(party);

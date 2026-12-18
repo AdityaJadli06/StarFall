@@ -210,9 +210,8 @@ function renderLobby(){
  <div class="slots ${isCustom?'custom':''}">${who}${Array.from({length:Math.max(0,cap-members.length)},()=>`<button class="empty" data-do="invite" title="Invite a player">${icon('plus')}</button>`).join('')}</div>
  <div class="row between"><h3>Mode</h3><span class="mono dim">${modes[mode][2]}</span></div>
  <div class="modes">${Object.entries(modes).map(([k,[title,i]])=>`<button data-do="mode/${k}" ${!lead||queue?'disabled':''} class="${mode===k?'selected':''}" title="${title}">${icon(i)}${k==='dm'||k==='tdm'?k:title}</button>`).join('')}</div>
- <small class="desc">${lead?(mode==='tdm'?'Team Deathmatch · ':mode==='dm'?'Deathmatch · ':'')+modes[mode][3].replace(' First to 15 wins, with overtime at 14–14.',''):'Your party leader will choose the mode and start matchmaking.'}</small>
+ <small class="desc">${lead?(mode==='tdm'?'Team Deathmatch · ':mode==='dm'?'Deathmatch · ':'')+modes[mode][3]:'Your party leader will choose the mode and start matchmaking.'}</small>
  ${customHtml}
- ${(mode==='ranked'||mode==='unranked')&&(lead||queue)?`<button class="rules row between" data-do="rules" ${queue?'disabled':''}><span class="mono">Win condition</span><strong>${first14?'First to 14 · No overtime':'First to 15 · Overtime at 14–14'} ${icon('rotate-ccw')}</strong></button>`:''}
  ${isCustom?'':`<div class="map rotation" style="--map:url(maps/${mapImg}.jpg)"><div><div class="mono">${mode==='training'?'Practice facility · Luna':'Random arena · '+ROTATION.length+' maps'}</div><h3>${mode==='training'?'Luna Range':'Revealed at lock-in'}</h3></div>${icon(mode==='training'?'target':'globe')}</div>`}
  ${queue?`<div class="queue row between"><div><h3>Searching · <span id="queueLeft">${Math.ceil(queue.left)}s</span></h3><small>Open slots fill with bots</small></div>${lead?mini('fill','Start now','skip-forward')+mini('cancel','Cancel'):''}</div>`:btn('queue',lead?(mode==='training'?'Start training':isCustom?'Start custom match':'Find match'):'Waiting for leader','arrow-right',!lead)}
  </section>`
@@ -455,8 +454,7 @@ document.addEventListener('click',async e=>{
  }
  if(a==='team')send({t:'team'})
  if(a==='custombots'){customCfg={...customCfg,bots:!customCfg.bots,active:true};send({t:'custom',...customCfg})}
- if(a==='rules'){first14=!first14;renderLobby()}
- if(a==='queue')send({t:'queue',mode,first14,custom:mode==='custom'?customCfg:undefined})
+ if(a==='queue')send({t:'queue',mode,custom:mode==='custom'?customCfg:undefined})
  if(['cancel','fill','leave'].includes(a)){if(a==='leave')close(false);send({t:a})}
  if(a==='hero'){
    choice=+v

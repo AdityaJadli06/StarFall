@@ -56,19 +56,22 @@ test('regulation is first to 15, with a side swap after 14 rounds',()=>{
   assert.equal(game.phase,'end');
   assert.equal(game.winner,0);
 });
-test('optional first to 14 ends without overtime, including a 13–13 final round',()=>{
+test('ranked and unranked always use first to 15; only custom supports alternate goals',()=>{
   for (const mode of ['ranked','unranked']) {
     const game = new Match(mode,2,[[ada],[eli]],undefined,true);
     game.begin();
-    assert.equal(game.state().goal,14);
-    for (let i=0;i<26;i++) advance(game,i%2);
-    assert.equal(game.round,27);
-    assert.equal(game.phase,'live');
-    advance(game,1);
-    assert.equal(game.phase,'end');
-    assert.equal(game.ot,0);
-    assert.equal(game.winner,1);
+    assert.equal(game.state().goal,15);
   }
+  const custom = new Match('custom',2,[[ada],[eli]],undefined,false,{rules:'tactical',bots:false,goal:14});
+  custom.begin();
+  assert.equal(custom.state().goal,14);
+  for (let i=0;i<26;i++) advance(custom,i%2);
+  assert.equal(custom.round,27);
+  assert.equal(custom.phase,'live');
+  advance(custom,1);
+  assert.equal(custom.phase,'end');
+  assert.equal(custom.ot,0);
+  assert.equal(custom.winner,1);
 });
 test('training replenishes flash and grenade independently after eight seconds',()=>{
   const game = match('training',3);
@@ -84,9 +87,17 @@ test('training replenishes flash and grenade independently after eight seconds',
   wait(2);
   assert.ok(p.flash && p.grenade);
 });
-test('14–14 goes into overtime, then vote after each split pair',()=>{
+test('14–14 enters overtime, skips draw vote after OT 1, then opens draw vote after OT 2+',()=>{
   const game = tied();
-  for (let i=1;i<=3;i++) {
+  // OT 1 split pair does not ask to draw
+  assert.equal(game.ot,1);
+  advance(game,0);
+  assert.equal(game.attack,1);
+  advance(game,1);
+  assert.equal(game.phase,'buy');
+  game.tick(game.left+.01);
+  // From OT 2 onwards, each split pair opens a draw vote
+  for (let i=2;i<=4;i++) {
     assert.equal(game.ot,i);
     advance(game,0);
     assert.equal(game.attack,1);
@@ -95,7 +106,7 @@ test('14–14 goes into overtime, then vote after each split pair',()=>{
     game.command('u1',{t:'vote',yes:true});
     game.command('u1',{t:'vote',yes:true});
     assert.equal(game.state().votes,1);
-    game.command('u2',{t:'vote',yes:i===3});
+    game.command('u2',{t:'vote',yes:i===4});
     game.tick(.1);
     if (game.phase === 'buy') game.tick(game.left+.01);
   }
@@ -105,7 +116,12 @@ test('14–14 goes into overtime, then vote after each split pair',()=>{
 test('two consecutive overtime wins, including those straddling a draw vote',()=>{
   for (const split of [false,true]) {
     const game = tied();
-    if (split) advance(game,1);
+    if (split) {
+      // Finish OT 1 split, then split OT 2 to reach the draw vote before winning two straight
+      advance(game,1); advance(game,0);
+      game.tick(game.left+.01);
+      advance(game,1);
+    }
     advance(game,0);
     if (split) game.tick(12.01);
     advance(game,0);

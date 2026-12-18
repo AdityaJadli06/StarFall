@@ -373,7 +373,7 @@ export class Lobby extends DurableObject{
        return this.launch(g)
      }
      if(g.members.length>5)return error(ws,'Standard modes allow up to five players in a party.')
-     const q=g.queue={mode:m.mode,first14:['ranked','unranked'].includes(m.mode)&&m.first14===true,until:Date.now()+6000}
+     const q=g.queue={mode:m.mode,first14:false,until:Date.now()+6000}
      const wait=()=>{
        if(g.queue!==q)return
        if(Date.now()>=q.until)this.ctx.waitUntil(this.launch(g))

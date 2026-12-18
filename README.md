@@ -31,17 +31,12 @@ Click your name in the lobby and choose **Save pilot file** to back up your `.st
 
 | Mode | Rules |
 | --- | --- |
-| **Unranked** | 5v5 tactical. Attackers plant a fictional nuke (`2.5s`) and hold a `35s` countdown; defenders protect or defuse (`4s`). Sides swap after `14` rounds. |
+| **Unranked** | 5v5 tactical. Two halves of `14` attack/defense rounds; first to `15` wins. At `14–14`, overtime runs until `2` consecutive wins, with a unanimous draw vote after OT `2` and each overtime thereafter. |
 | **Ranked** | Same tactical rules starting at `1,000` RP (`+20` win, `-20` loss/early exit, `0` draw). Matchmaker compares party averages within `250` RP. |
 | **Team Deathmatch** | Two teams race to `60` eliminations or the highest score after `8` minutes. |
 | **Deathmatch** | Free-for-all race to `30` eliminations or the leader at `8` minutes. |
 | **Training** | **Luna Range** free practice with `5` moving targets, live accuracy stats, instant loadout changes, replenishing grenades, and `4` timed aim exercises. |
-
-### Scoring Presets (Ranked & Unranked)
-
-Click **Win condition** in the lobby to switch:
-- **First to 15 (default):** Regulation up to `28` rounds. At `14–14`, overtime alternates sides until one team wins `2` consecutive rounds, with a `12s` unanimous draw vote after each split pair.
-- **First to 14:** Ends immediately at `14` wins (no overtime).
+| **Custom** | Private up-to-10-player lobby with configurable ruleset, arena, score target, bot fill, and team switching. |
 
 ### Arenas
 

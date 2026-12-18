@@ -104,9 +104,9 @@ test('live sockets handle login, party limit, queues, lock, match, resume and pe
     assert.equal(select.players.filter(p=>p.bot).length,4);
     assert.equal(select.goal,15);
     other.send({t:'fill'});
-    const short=await other.read('state');
-    assert.equal(short.goal,14);
-    assert.equal(short.players.filter(p=>!p.bot).length,1);
+    const standard=await other.read('state');
+    assert.equal(standard.goal,15);
+    assert.equal(standard.players.filter(p=>!p.bot).length,1);
     const party=select.players.filter(p=>p.team===0);
     assert.ok(crew.slice(0,5).every(c=>party.some(p=>p.id===c.profile.me.id)));
     for (let i=0;i<crew.length;i++) crew[i].send({t:'lock',hero:i%5});

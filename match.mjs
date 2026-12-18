@@ -73,7 +73,8 @@ export class Match {
     this.ballots = new Map();
     this.bomb = null;
     this.grenades = [];
-    this.goal = this.custom?.goal || (this.tactical ? (first14 ? 14 : 15) : this.tdm ? 60 : this.dm ? 30 : 0);
+    this.goal = this.custom?.goal || (this.tactical ? 15 : this.tdm ? 60 : this.dm ? 30 : 0);
+    this.half = Math.max(1, (this.goal || 15) - 1);
     this.winner = null;
     this.reason = '';
     this.elapsed = 0;
@@ -200,8 +201,8 @@ export class Match {
     this.winner = null;
     this.reason = '';
     this.ballots.clear();
-    this.attack = this.round <= 14 ? 0 : this.round <= 28 ? 1 : (this.round-29)%2;
-    this.ot = Math.max(0,Math.ceil((this.round-28)/2));
+    this.attack = this.round <= this.half ? 0 : this.round <= this.half*2 ? 1 : (this.round-this.half*2-1)%2;
+    this.ot = Math.max(0,Math.ceil((this.round-this.half*2)/2));
     this.elapsed = 0;
     for (const p of this.players) {
       spawn(p,this.level.spawns[p.team][p.server.index]);
@@ -300,7 +301,7 @@ export class Match {
     }
     if (this.phase === 'round') {
       if (!this.left) {
-        if (this.ot && this.round%2 === 0) {
+        if (this.ot >= 2 && (this.round - this.half * 2) % 2 === 0) {
           this.phase = 'vote';
           this.left = 12;
           this.winner = null;
